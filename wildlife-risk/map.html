@@ -6,278 +6,486 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Alberta Collision Risk Map</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
 <style>
-/* Layout: a header strip, the map, and three groups of lightly outlined cards: filters, the chosen segment with
-   the reading notes, and the top list. Black and white controls; the map ramp (blue, teal, yellow, orange, red,
-   plum) is the only strong colour. */
+/* A grayscale workspace: toolbar, map, filters with the list, and the segment inspector, divided by single lines.
+   Selection is a lighter grey and stronger text. The only colour is the risk ramp on the map and its legend. */
 :root {
-  --bg: #f5f5f7; --surface: #ffffff; --ink: #1d1d1f; --muted: #6e6e73; --line: #d2d2d7; --soft: #f5f5f7;
-  --ctx: #aab5bc; --halo: #ffffff; --warn-bg: #fff3d6; --warn-ink: #6b4a00;
-  --font: "SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, "Segoe UI", Arial, sans-serif;
+  --bg: #ececec; --work: #ffffff; --raised: #f4f4f4; --hover: #e2e2e2; --on: #d9d9d9; --press: #cccccc;
+  --sel: #2f2f2f; --sel-ink: #ffffff; --sel-line: #2f2f2f; --sel-hover: #454545; --control: #858585; --focus: #111111;
+  --ink: #141414; --ink2: #4d4d4d; --muted: #6b6b6b; --line: #dedede; --primary: #e2e2e2; --primary-hover: #d6d6d6; --primary-line: #cfcfcf;
+  --ctx: #b4b4b4; --halo: #ffffff;
+  --font: "Archivo", "Segoe UI", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;
+  --mono: "JetBrains Mono", "Cascadia Mono", Consolas, Menlo, monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #000000; --surface: #1d1d1f; --ink: #f5f5f7; --muted: #86868b; --line: #424245; --soft: #2a2a2d;
-    --ctx: #6e6e73; --halo: #000000; --warn-bg: #3a2f10; --warn-ink: #f3dfaa; color-scheme: dark;
+    --bg: #141414; --work: #1a1a1a; --raised: #202020; --hover: #2a2a2a; --on: #383838; --press: #404040;
+    --sel: #4a4a4a; --sel-ink: #ffffff; --sel-line: #8c8c8c; --sel-hover: #565656; --control: #6f6f6f; --focus: #e6e6e6;
+    --ink: #f0f0f0; --ink2: #a8a8a8; --muted: #8a8a8a; --line: #303030; --primary: #dcdcdc; --primary-hover: #ffffff; --primary-line: #dcdcdc;
+    --ctx: #575757; --halo: #0e0e0e; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #000000; --surface: #1d1d1f; --ink: #f5f5f7; --muted: #86868b; --line: #424245; --soft: #2a2a2d;
-  --ctx: #6e6e73; --halo: #000000; --warn-bg: #3a2f10; --warn-ink: #f3dfaa; color-scheme: dark;
+  --bg: #141414; --work: #1a1a1a; --raised: #202020; --hover: #2a2a2a; --on: #383838; --press: #404040;
+    --sel: #4a4a4a; --sel-ink: #ffffff; --sel-line: #8c8c8c; --sel-hover: #565656; --control: #6f6f6f; --focus: #e6e6e6;
+  --ink: #f0f0f0; --ink2: #a8a8a8; --muted: #8a8a8a; --line: #303030; --primary: #dcdcdc; --primary-hover: #ffffff; --primary-line: #dcdcdc;
+  --ctx: #575757; --halo: #0e0e0e; color-scheme: dark;
 }
-:root { --edge: color-mix(in srgb, var(--ink) 12%, transparent); --wash: color-mix(in srgb, var(--ink) 7%, transparent); }
 [hidden] { display: none !important; }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.45; }
-select, button, input[type=range] { font: inherit; color: var(--ink); }
-button { background: none; border: 0; cursor: pointer; }
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.page { max-width: 1560px; margin: 0 auto; padding-block: 14px 24px;
-  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+html, body { height: 100%; }
+body { margin: 0; overflow: hidden; background: var(--bg); color: var(--ink); font: 13px/1.45 var(--font); font-variant-numeric: tabular-nums; }
+select, button, input { font: inherit; color: var(--ink); }
+button { background: none; border: 0; border-radius: 4px; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.list li:focus-visible, .zoom button:focus-visible, .dbody summary:focus-visible { outline-offset: -2px; }
+button, summary, select, .search input, .list li, tbody td { transition: background-color .12s, border-color .12s, color .12s; }
+button:disabled, input:disabled, select:disabled { cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+h1, h2, h3 { margin: 0; font-weight: 700; }
+h1 { font-size: 15.5px; letter-spacing: -.005em; }
+h2 { font-size: 13.5px; }
+h3 { font-size: 12.5px; }
 
-/* header: choices are words, the chosen one underlined */
-.top { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin-bottom: 12px; }
-h1 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -0.022em; }
-.tools { display: flex; align-items: center; gap: 24px; }
-.pill { padding: 4px 0; font-size: 13px; }
-.pillseg { display: flex; align-items: center; gap: 14px; }
-.pillseg .pl { color: var(--muted); }
-.seg { display: flex; }
-.top .seg { gap: 16px; }
-.top .seg button { padding: 3px 0 5px; border-bottom: 2px solid transparent; font-size: 13px; color: var(--muted); }
-.top .seg button[aria-pressed="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+.app { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; height: 100dvh;
+  padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
 
-/* the map */
-.grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
-.mapbox { position: relative; overflow: hidden; background: var(--surface); border: 1px solid var(--edge); border-radius: 18px; }
-canvas { display: block; width: 100%; height: 62vh; min-height: 360px; touch-action: none; cursor: grab; }
-canvas.drag { cursor: grabbing; }
-.zoom { position: absolute; top: 12px; left: 12px; display: flex; flex-direction: column; overflow: hidden;
-  background: var(--surface); border: 1px solid var(--edge); border-radius: 14px; }
-.zoom button { width: 36px; height: 36px; font-size: 18px; line-height: 1; }
+/* ---- toolbar ---- */
+.top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 440px) minmax(0, 1fr); align-items: center; gap: 16px; height: 48px; padding: 0 12px;
+  background: var(--work); border-bottom: 1px solid var(--line); }
+.top h1 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.search { position: relative; display: flex; }
+.search input { width: 100%; height: 30px; padding: 0 8px; font-size: 12.5px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; }
+.search input:hover { border-color: var(--control); }
+.search input:focus { border-color: var(--focus); background: var(--work); outline: 1px solid var(--focus); outline-offset: 0; }
+.search input::placeholder { color: var(--muted); }
+.qmsg { position: absolute; top: 34px; left: 0; z-index: 30; padding: 4px 8px; font-size: 12px; background: var(--raised); border: 1px solid var(--line); border-radius: 4px; }
+.qmsg:empty { display: none; }
+.tools { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+.basemap { display: flex; align-items: center; gap: 8px; }
+.basemap .pl { font-size: 12px; color: var(--muted); }
+.tabs { display: flex; gap: 2px; padding: 2px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+.tabs button { height: 24px; padding: 0 10px; border: 1px solid transparent; font-size: 12.5px; font-weight: 500; color: var(--ink2); white-space: nowrap; }
+#theme { height: 30px; padding: 0 10px; border: 1px solid var(--line); font-size: 12.5px; font-weight: 500; color: var(--ink2); white-space: nowrap; }
+#theme:hover { color: var(--ink); background: var(--hover); border-color: var(--control); }
+#theme:active { background: var(--press); }
+
+/* ---- workspace ---- */
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) clamp(288px, 19.5vw, 380px) clamp(312px, 20.5vw, 410px); grid-template-rows: minmax(0, 1fr); min-height: 0; }
+.analysis, .inspector { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--work); border-left: 1px solid var(--line); }
+.head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.text { padding: 0; font-size: 12px; color: var(--ink2); }
+.text:hover { color: var(--ink); text-decoration: underline; }
+.text:active { color: var(--muted); }
+
+/* ---- map ---- */
+.mapbox { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--bg); }
+canvas#map { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+canvas#map.drag { cursor: grabbing; }
+.zoom { position: absolute; top: 12px; left: 12px; display: flex; flex-direction: column; background: var(--work); border: 1px solid var(--line); border-radius: 4px; }
+.zoom button { width: 28px; height: 28px; border-radius: 0; font-size: 15px; line-height: 1; color: var(--ink2); }
+.zoom button:hover { color: var(--ink); background: var(--hover); }
+.zoom button:active { background: var(--press); }
 .zoom button + button { border-top: 1px solid var(--line); }
-.legend { position: absolute; left: 12px; bottom: 12px; width: min(330px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 4px;
-  padding: 10px 12px; font-size: 12px; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(4px);
-  border: 1px solid var(--edge); border-radius: 14px; }
-#lg-title { font-weight: 600; }
-.bar { height: 6px; border-radius: 5px; }
-.ticks { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; color: var(--muted); }
-.attr { position: absolute; right: 0; bottom: 0; padding: 2px 7px; font-size: 10.5px; color: var(--muted);
-  background: color-mix(in srgb, var(--surface) 80%, transparent); border-top-left-radius: 6px; }
-.basenote { position: absolute; top: 12px; right: 12px; max-width: 240px; padding: 6px 10px; font-size: 12px; color: var(--warn-ink);
-  background: var(--warn-bg); border-radius: 8px; }
-.tip { position: fixed; z-index: 20; pointer-events: none; width: max-content; max-width: 300px; background: var(--surface); color: var(--ink);
-  border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; font-size: 12.5px; box-shadow: 0 8px 26px rgba(0,0,0,.25); }
-.tip .t1 { font-weight: 650; font-size: 13.5px; }
-.tip .t2 { color: var(--muted); margin-bottom: 4px; }
-.tip .t3 { display: flex; justify-content: space-between; gap: 16px; font-variant-numeric: tabular-nums; }
+#zfit { font-size: 11px; }
+.legend { position: absolute; left: 12px; bottom: 12px; width: min(256px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 4px; padding: 8px;
+  font-size: 11px; background: var(--work); border: 1px solid var(--line); border-radius: 4px; }
+#lg-title { line-height: 1.3; }
+.bar { height: 4px; }
+.ticks { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; color: var(--ink2); }
+.attr { position: absolute; right: 0; bottom: 0; max-width: calc(100% - 280px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 2px 8px; font-size: 10.5px;
+  color: var(--ink2); background: var(--work); }
+.basenote { position: absolute; top: 12px; right: 12px; max-width: 232px; padding: 4px 8px; font-size: 12px; background: var(--work); border: 1px solid var(--line); border-radius: 4px; }
+.chip { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; max-width: calc(100% - 112px); white-space: nowrap;
+  height: 30px; padding: 0 12px; font-size: 12px; background: var(--work); border: 1px solid var(--line); border-radius: 4px; }
+.tip { position: fixed; z-index: 50; pointer-events: none; width: max-content; max-width: 290px; padding: 8px 12px; font-size: 12px; background: var(--raised); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 4px; }
+.tip .t1 { font-weight: 600; }
+.tip .t2 { margin-bottom: 8px; font-family: var(--mono); font-size: 11px; color: var(--ink2); }
+.tip .t3 { display: flex; justify-content: space-between; gap: 24px; color: var(--ink2); }
+.tip .t3 b { font-family: var(--mono); font-weight: 500; color: var(--ink); }
 
-/* cards */
-.side, .right { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.panel { min-width: 0; padding: 14px 18px; border: 1px solid var(--edge); border-radius: 16px; }
-.panel > h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: 15px; font-weight: 650; }
-.panel > h2 span { font-size: 11.5px; font-weight: 400; color: var(--muted); }
+/* ---- filters ---- */
+.filters { flex: 0 1 auto; min-height: 0; overflow: auto; padding: 12px; border-bottom: 1px solid var(--line); }
+.field { margin-top: 12px; }
+.lab { display: block; margin-bottom: 4px; font-size: 11.5px; font-weight: 600; color: var(--ink2); }
+.seg { display: flex; gap: 2px; padding: 2px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+.seg button { flex: 1 1 auto; min-width: 0; height: 26px; padding: 0 3px; border: 1px solid transparent; font-size: 12px; font-weight: 500; white-space: nowrap; color: var(--ink2); }
+/* one look for every chosen option: basemap, risk selection, ranking, comparison, panel tab */
+.seg button:hover, .tabs button:hover, .tabbar button:hover { color: var(--ink); background: var(--hover); }
+.seg button:active, .tabs button:active, .tabbar button:active { background: var(--press); }
+.seg button[aria-pressed="true"], .tabs button[aria-pressed="true"], .tabbar button[aria-pressed="true"] {
+  color: var(--sel-ink); font-weight: 600; background: var(--sel); border-color: var(--sel-line); }
+.seg button[aria-pressed="true"]:hover, .tabs button[aria-pressed="true"]:hover, .tabbar button[aria-pressed="true"]:hover { background: var(--sel-hover); }
+select { width: 100%; height: 30px; padding: 0 4px; font-size: 12px; font-weight: 500; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
+select:hover { border-color: var(--control); background: var(--hover); }
+select:active { background: var(--press); }
+select.set { border-color: var(--sel-line); font-weight: 700; }
+.check { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 12px; }
+.check input[type=checkbox] { appearance: none; -webkit-appearance: none; display: grid; place-content: center; flex: none; width: 15px; height: 15px; margin: 0;
+  background: var(--bg); border: 1.5px solid var(--control); border-radius: 3px; cursor: pointer; }
+.check input[type=checkbox]::after { content: ""; width: 4px; height: 8px; margin-top: -2px; border: solid transparent; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.check:hover input[type=checkbox] { border-color: var(--focus); }
+.check input[type=checkbox]:active { background: var(--press); }
+.check input[type=checkbox]:checked { background: var(--sel); border-color: var(--sel-line); }
+.check input[type=checkbox]:checked::after { border-color: var(--sel-ink); }
+.check input[type=checkbox]:checked + label { font-weight: 600; }
+.check label { white-space: nowrap; cursor: pointer; }
+.row { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; }
+.row input[type=range] { appearance: none; -webkit-appearance: none; flex: 1; min-width: 0; height: 18px; margin: 0; background: transparent; border-radius: 4px; cursor: pointer; }
+.row input[type=range]::-webkit-slider-runnable-track { height: 4px; background: var(--control); border-radius: 2px; }
+.row input[type=range]::-moz-range-track { height: 4px; background: var(--control); border-radius: 2px; }
+.row input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; background: var(--ink); border: 2px solid var(--work); border-radius: 50%; box-shadow: 0 0 0 1px var(--ink); }
+.row input[type=range]::-moz-range-thumb { width: 10px; height: 10px; background: var(--ink); border: 2px solid var(--work); border-radius: 50%; box-shadow: 0 0 0 1px var(--ink); }
+.row input[type=range]:not(:disabled):hover::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--ink2); }
+.row input[type=range]:not(:disabled):active::-webkit-slider-thumb { box-shadow: 0 0 0 5px var(--control); }
+.row input[type=range]:disabled::-webkit-slider-thumb { background: var(--control); box-shadow: 0 0 0 1px var(--control); }
+.val { min-width: 28px; text-align: right; font-family: var(--mono); font-size: 11.5px; }
+.row input[type=range]:disabled { opacity: .4; cursor: not-allowed; }
+.row input[type=range]:disabled + .val { color: var(--muted); }
 
-/* filters */
-.field { margin-top: 10px; }
-.field:first-of-type { margin-top: 0; }
-.field > label, .lab { display: block; margin-bottom: 5px; font-size: 12px; color: var(--muted); }
-.side .seg { gap: 2px; padding: 3px; background: var(--wash); border-radius: 11px; }
-.side .seg button { flex: 1 1 auto; height: 28px; padding: 0 6px; border-radius: 8px; font-size: 12px; white-space: nowrap; color: var(--muted); }
-.side .seg button:hover { color: var(--ink); }
-.side .seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); font-weight: 600; }
-select { width: 100%; height: 32px; padding: 0 8px; background: var(--wash); border: 0; border-radius: 11px; font-size: 13px; cursor: pointer; }
-.check { display: flex; align-items: center; gap: 9px; margin-top: 9px; font-size: 13px; }
-.check input[type=checkbox] { accent-color: var(--ink); width: 16px; height: 16px; margin: 0; }
-.check label { white-space: nowrap; }
-.check:has(.row) { display: grid; grid-template-columns: 16px 1fr auto; row-gap: 6px; }
-.row { display: contents; }
-.row input[type=range] { grid-area: 2 / 1 / 3 / 4; width: 100%; margin: 0; accent-color: var(--ink); }
-.val { grid-area: 1 / 3; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* ---- the list, as a table ---- */
+.toplist { flex: 1 1 0; display: flex; flex-direction: column; min-height: 152px; }
+.toplist .head { flex-wrap: wrap; padding: 12px 12px 8px; row-gap: 4px; }
+.metric { margin-left: auto; font-size: 11px; color: var(--muted); }
+.cols, .list li { display: grid; grid-template-columns: 24px minmax(0, 1fr) 60px 32px; align-items: center; column-gap: 6px; padding: 0 8px 0 12px; }
+.cols { height: 24px; border-bottom: 1px solid var(--line); font-size: 11px; font-weight: 600; color: var(--muted); }
+.cols span:last-child { text-align: right; }
+.list { flex: 1; min-height: 0; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.list li { height: 28px; font-size: 12px; cursor: pointer; }
+.list li:hover { background: var(--hover); }
+.list li:active { background: var(--press); }
+.list li.on, .list li.on:hover { background: var(--on); font-weight: 700; }
+.list li.on .id { color: var(--ink); }
+.list .n { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.list li.on .n { color: var(--ink); }
+.list .nm, .list .id { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.list .id { font-family: var(--mono); font-size: 11px; font-weight: 400; color: var(--ink2); }
+.list .v { text-align: right; font-family: var(--mono); font-size: 12px; }
+.list li.empty { display: block; height: auto; padding: 12px; color: var(--ink2); cursor: default; }
+.list li.empty:hover { background: none; }
 
-/* the chosen segment: name, rank, score, comparison, action */
-.card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.card-head .id { font-weight: 650; font-size: 19px; overflow-wrap: anywhere; }
-.x { padding: 4px 10px; border-radius: 8px; background: var(--wash); font-size: 12px; color: var(--muted); }
-.x:hover { color: var(--ink); }
-.rk { margin-top: 8px; font-size: 30px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.rk small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 400; color: var(--muted); }
-.stats { display: grid; grid-template-columns: 1fr 1.4fr; align-items: start; gap: 12px; margin: 14px 0 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-.stat b { display: block; font-size: 28px; font-weight: 600; line-height: 32px; font-variant-numeric: tabular-nums; }
-.stat + .stat b { font-size: 19px; font-weight: 400; color: var(--muted); }
-.stat span { display: block; font-size: 11px; white-space: nowrap; color: var(--muted); }
-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-th, td { text-align: right; padding: 7px 0 7px 6px; font-size: 12.5px; border-top: 1px solid var(--line); }
-th:first-child, td:first-child { text-align: left; padding-left: 0; }
-th { font-size: 11.5px; font-weight: 400; color: var(--muted); border-top: 0; }
-tr.cur td { font-weight: 700; }
-.warn { margin: 10px 0 0; padding: 5px 9px; border-radius: 8px; font-size: 12px; color: var(--warn-ink); background: var(--warn-bg); }
-.gen { display: block; width: 100%; height: 40px; margin-top: 14px; border-radius: 11px; background: var(--ink); color: var(--surface); font-size: 14.5px; font-weight: 650; }
-.gen::after { content: " \2192"; }
-.gen:hover { opacity: .85; }
-.note { margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
-.note .link { padding: 0; font: inherit; color: var(--ink); text-decoration: underline; }
-.prompt { margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
-#detail-panel:has(.prompt) { padding-block: 10px; }
-#detail-panel:has(.prompt) h2 { display: none; }
+/* ---- segment inspector ---- */
+#detail-panel { flex: 1 1 0; min-height: 0; overflow: auto; padding: 16px; }
+.none { margin: 0; color: var(--ink2); }
+.title { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.meta { margin-top: 4px; font-family: var(--mono); font-size: 11.5px; color: var(--ink2); }
+.block { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.rank b { display: block; font-size: 44px; font-weight: 700; line-height: 1.05; letter-spacing: -.015em; }
+.rank span { display: block; margin-top: 4px; font-size: 12px; color: var(--ink2); }
+.pair { display: grid; grid-template-columns: 1fr 1.25fr; column-gap: 12px; }
+.pair span { display: block; font-size: 11.5px; font-weight: 600; color: var(--ink2); }
+.pair b { display: block; margin-block: 4px 0; font-size: 23px; font-weight: 600; line-height: 1.25; }
+.pair small { display: block; font-size: 11px; color: var(--muted); }
+.warn { margin: 12px 0 0; font-size: 12px; font-weight: 500; }
+.status { margin: 0 0 8px; font-size: 12.5px; color: var(--ink2); }
+.status.on, .status.doubt { font-weight: 500; color: var(--ink); }
+.gen { display: block; width: 100%; height: 32px; border: 1px solid var(--primary-line); background: var(--primary); color: #141414; font-size: 12.5px; font-weight: 500; }
+.gen:hover { background: var(--primary-hover); border-color: var(--control); }
+.gen:active { background: #bdbdbd; }
+.gen[aria-expanded="true"] { background: var(--sel); border-color: var(--sel-line); color: var(--sel-ink); }
+.gen:focus-visible { outline-offset: 2px; }
+.note { margin: 0; font-size: 12px; color: var(--ink2); }
+.note .link { font: inherit; color: var(--ink); text-decoration: underline; }
+.block h3 { margin-bottom: 4px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { height: 30px; padding: 0 8px 0 0; text-align: right; white-space: nowrap; }
+th { height: 26px; font-size: 11px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); }
+td { font-family: var(--mono); font-size: 12px; }
+th:first-child, td:first-child { padding-left: 8px; text-align: left; }
+td:first-child { font-family: var(--font); }
+tbody tr:hover td { background: var(--hover); }
+tr.cur td, tr.cur:hover td { background: var(--on); font-weight: 600; }
 
-/* the top list */
-.list { list-style: none; margin: 0; padding: 0; }
-.list li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 6px; min-height: 24px; padding: 0 8px; border-radius: 6px; font-size: 13px; cursor: pointer; }
-.list li:hover, .list li.on { background: color-mix(in srgb, var(--ink) 9%, transparent); }
-.list li.on { font-weight: 650; }
-.list .n { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.list .v { font-weight: 600; font-variant-numeric: tabular-nums; }
-.list .empty { grid-column: 1 / -1; }
+/* ---- nothing selected ---- */
+.intro { padding-top: 8px; }
+.intro svg { display: block; width: 40px; height: 40px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; }
+.intro h2 { margin-top: 16px; font-size: 15px; }
+.intro p { margin: 8px 0 0; color: var(--ink2); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.btn { height: 30px; padding: 0 12px; border: 1px solid var(--line); font-size: 12.5px; font-weight: 500; }
+.btn:hover { background: var(--hover); border-color: var(--control); }
+.btn:active { background: var(--press); }
+.btn.primary { background: var(--primary); border-color: var(--primary-line); color: #141414; }
+.btn.primary:hover { background: var(--primary-hover); border-color: var(--control); }
+.btn:disabled { opacity: .4; background: none; border-color: var(--line); }
+.intro ul { margin: 24px 0 0; padding: 12px 0 0 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink2); }
+.intro li + li { margin-top: 8px; }
 
-/* how to read this: while all sections are open the script sets --help-size so the text fills the card */
-.help h2 { margin-bottom: 5px; }
-.help details { border-top: 1px solid var(--line); }
-.help summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; font-size: calc(var(--help-size, 14px) + .5px); cursor: pointer; list-style: none; }
-.help summary::-webkit-details-marker { display: none; }
-.help summary::after { content: "+"; font-size: 17px; color: var(--muted); }
-.help details[open] summary { font-weight: 650; }
-.help details[open] summary::after { content: "\2212"; }
-.help p { margin: 0 0 .45em; font-size: var(--help-size, 15px); line-height: 1.37; color: var(--muted); }
+/* ---- the way back to the portfolio (website copy only) ---- */
+.back { text-decoration: none; }
+.back + h1 { padding-left: 10px; border-left: 1px solid var(--line); }
+@media (max-width: 759px) { .brand h1 { margin-right: auto; } }
+@media (min-width: 760px) and (max-width: 899px) { .app .top { grid-template-columns: auto minmax(90px, 1fr) auto; gap: 8px; } .app .tools { gap: 8px; } .app .brand { gap: 6px; } }
 
-/* the cost drawings, over the map */
-.costpane { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; background: var(--surface); }
-.costbar { display: flex; padding: 7px 14px; }
-.costbar .pill { padding: 5px 12px; border: 1px solid var(--ink); border-radius: 10px; }
-.costpane iframe { flex: 1; width: 100%; border: 0; background: var(--surface); }
+/* ---- help: two buttons in the toolbar, the explanation panel and the walkthrough ---- */
+.brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.help-btn { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 8px; border: 1px solid transparent; font-size: 12.5px; font-weight: 500; color: var(--ink2); white-space: nowrap; }
+.help-btn:hover { color: var(--ink); background: var(--hover); }
+.help-btn:active { background: var(--press); }
+.help-btn[aria-expanded="true"] { color: var(--sel-ink); background: var(--sel); border-color: var(--sel-line); }
+.help-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+.drawer { position: fixed; z-index: 45; top: var(--top-h, 48px); right: 0; bottom: 0; display: flex; flex-direction: column; width: min(420px, 100vw); background: var(--work);
+  border-left: 1px solid var(--control); animation: enter .16s ease-out; }
+.dhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.dhead h2 { font-size: 15px; }
+.dbody { flex: 1; overflow: auto; padding: 12px 16px 24px; }
+.dbody > p { margin: 0 0 12px; }
+.dbody details { border-top: 1px solid var(--line); }
+.dbody summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 36px; margin-inline: -8px; padding-inline: 8px; border-radius: 4px; font-weight: 600; list-style: none; cursor: pointer; }
+.dbody summary::-webkit-details-marker { display: none; }
+.dbody summary::after { content: "+"; font-family: var(--mono); font-size: 14px; font-weight: 400; color: var(--ink2); }
+.dbody details[open] summary::after { content: "\2212"; }
+.dbody summary:hover { background: var(--hover); }
+.dbody summary:active { background: var(--press); }
+.dbody details p, .dbody dl { margin: 0 0 12px; line-height: 1.55; color: var(--ink2); }
+.dbody dt { font-weight: 600; color: var(--ink); }
+.dbody dd { margin: 0 0 8px; }
+.dbody strong { font-weight: 600; color: var(--ink); }
+.guide { position: absolute; z-index: 45; top: 12px; right: 12px; display: flex; flex-direction: column; width: min(328px, calc(100% - 64px)); max-height: calc(100% - 24px); background: var(--raised);
+  border: 1px solid var(--control); border-radius: 6px; animation: enter .16s ease-out; }
+.ghead { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 12px 8px; font-size: 11.5px; font-weight: 600; color: var(--ink2); }
+.progress { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 0 12px; }
+.progress i { height: 3px; background: var(--line); border-radius: 2px; }
+.progress i.done { background: var(--ink); }
+.gbody { min-height: 0; overflow: auto; padding: 12px; }
+.gbody h2 { font-size: 14.5px; }
+.gbody p { margin: 8px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--ink2); }
+.gbody strong { font-weight: 600; color: var(--ink); }
+.swatch { height: 8px; margin-top: 12px; border-radius: 2px; }
+.swatch-ends { display: flex; justify-content: space-between; margin-top: 4px; font-size: 11px; color: var(--ink2); }
+.gnav { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px 12px; border-top: 1px solid var(--line); }
+/* the control a walkthrough step is talking about */
+.tour { outline: 2px solid var(--focus) !important; outline-offset: 3px; border-radius: 4px; }
+.tour.inset { outline-offset: -3px; }
+@keyframes enter { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .drawer, .guide { animation: none; } }
+@media (max-width: 1279px) { .help-btn { width: 30px; padding: 0; } .help-btn span { display: none; } }
 
-/* below laptop size: everything stacks, the chosen segment directly under the map */
-@media (max-width: 1099px), (max-height: 599px) {
-  .right { display: contents; }
-  #detail-panel { order: 1; }
-  .filters { order: 2; }
-  .toplist { order: 3; }
-  .help { order: 4; }
+/* ---- the cost drawings, over the map ---- */
+.costpane { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; background: var(--work); }
+.costbar { display: flex; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.costbar button { height: 28px; padding: 0 12px; border: 1px solid var(--line); font-size: 12px; }
+.costbar button:hover { background: var(--hover); border-color: var(--control); }
+.costbar button:active { background: var(--press); }
+.costpane iframe { flex: 1; width: 100%; border: 0; background: var(--work); }
+
+/* short screens: tighter filters and rows */
+@media (max-height: 760px) {
+  .filters { padding-block: 8px; }
+  .field { margin-top: 8px; }
+  .lab { margin-bottom: 2px; font-size: 11.5px; }
+  .seg button { height: 22px; }
+  select { height: 26px; }
+  .check { min-height: 22px; }
+  .toplist .head { padding-block: 8px 4px; }
+  .list li { height: 24px; }
+  #detail-panel { padding-block: 12px; }
+  .block { margin-top: 8px; padding-top: 8px; }
+  .rank b { font-size: 30px; }
+  .pair b { margin-top: 0; font-size: 18px; }
+  td { height: 26px; }
 }
-/* on a phone the drawings take the whole screen */
-@media (max-width: 700px) {
+
+/* ---- below desktop width: one panel at a time beside the map, chosen with the tab bar ---- */
+.tabbar { display: none; }
+@media (max-width: 1099px) {
+  .grid { grid-template-columns: minmax(0, 1fr) 328px; }
+  .analysis, .inspector { grid-area: 1 / 2; }
+  .app:not([data-view="segment"]) .inspector, .app[data-view="segment"] .analysis { display: none; }
+  .app[data-view="list"] .filters { display: none; }
+  .filters { max-height: 62%; }
+  .tabbar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px)); background: var(--work); border-top: 1px solid var(--line); }
+  .tabbar button { height: 34px; border: 1px solid transparent; font-size: 12.5px; font-weight: 500; color: var(--ink2); }
+  .tabbar button[data-v=""] { display: none; }
+  .top { grid-template-columns: auto minmax(160px, 1fr) auto; }
+  .basemap .pl { display: none; }
+}
+/* phones: the map fills the screen and the chosen panel opens under it */
+@media (max-width: 759px) {
+  .top { grid-template-columns: minmax(0, 1fr); gap: 8px; height: auto; padding-block: 8px; }
+  .search input { height: 34px; font-size: 16px; }
+  .tools { justify-content: space-between; }
+  .grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(150px, 1fr) auto; }
+  .analysis, .inspector { grid-area: 2 / 1; max-height: 52vh; max-height: 52dvh; border-left: 0; border-top: 1px solid var(--line); }
+  .app[data-view=""] .analysis, .app[data-view=""] .inspector { display: none; }
+  .inspector { display: block; overflow: auto; }
+  #detail-panel { overflow: visible; }
+  .app[data-view="filters"] .toplist { display: none; }
+  .filters { max-height: none; overflow: auto; }
+  .toplist { flex: none; height: 46vh; height: 46dvh; min-height: 0; }
+  .seg button { height: 34px; }
+  select { height: 36px; }
+  .list li { height: 36px; }
+  .check { min-height: 32px; }
+  .gen { height: 40px; }
+  .help-btn { width: 36px; height: 34px; }
+  .brand { justify-content: space-between; }
+  .guide { position: fixed; top: calc(var(--top-h, 130px) + 8px); left: 8px; right: 8px; width: auto; max-height: 38vh; max-height: 38dvh; }
+  .btn { height: 36px; }
+  /* while the walkthrough is open the panel stays below it, so the control being described can be seen */
+  .app.guiding .analysis, .app.guiding .inspector { max-height: calc(100vh - var(--top-h, 135px) - var(--guide-h, 250px) - 64px); max-height: calc(100dvh - var(--top-h, 135px) - var(--guide-h, 250px) - 64px); }
+  .app.guiding .toplist { height: auto; flex: 1 1 0; }
+  .app.guiding[data-view="list"] .analysis { height: 100vh; height: 100dvh; }
+  .tabbar button { height: 40px; }
+  .tabbar button[data-v=""] { display: block; }
+  .legend { width: min(232px, calc(100% - 24px)); font-size: 10.5px; }
+  .ticks { font-size: 10px; }
+  .app:not([data-view=""]) #lg-title { display: none; }
+  .attr { max-width: calc(100% - 260px); }
   .costpane { position: fixed; inset: 0; z-index: 40; overflow: auto; -webkit-overflow-scrolling: touch; }
-  .costbar { position: sticky; top: 0; z-index: 1; padding: 10px 12px; background: var(--surface); }
-  .costbar .pill { padding: 10px 16px; font-size: 14px; font-weight: 600; }
-  .costpane iframe { flex: 1 0 auto; height: calc(100% - 62px); }
-  body:has(.costpane:not([hidden])) { overflow: hidden; }
-}
-/* laptop and larger: everything on one screen */
-@media (min-width: 1100px) and (min-height: 600px) {
-  html, body { height: 100%; overflow: hidden; }
-  .page { max-width: none; padding-block: 8px; padding-left: 12px; padding-right: 12px; }
-  .top { margin-bottom: 8px; }
-  .grid { grid-template-columns: minmax(0, 1fr) clamp(600px, 44vw, 740px); }
-  canvas { height: calc(100vh - 62px); min-height: 0; }
-  .side { display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); grid-template-rows: auto minmax(0, 1fr); height: calc(100vh - 62px); }
-  .filters { grid-area: 1 / 1; }
-  .toplist { grid-area: 2 / 1; display: flex; flex-direction: column; min-height: 0; }
-  .toplist .list { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: auto; }
-  .toplist .list li { flex: 1 0 20px; min-height: 0; }
-  .right { grid-area: 1 / 2 / 3 / 3; min-height: 0; }
-  #detail-panel { flex: 0 1 auto; min-height: 0; overflow: auto; }
-  .help { flex: 1; min-height: 120px; overflow: auto; }
-}
-@media (min-width: 1100px) and (min-height: 600px) and (max-height: 700px) {
-  .panel { padding: 12px 14px; }
-  .panel > h2 { font-size: 14px; }
-  .field, .check { margin-top: 8px; }
-  .side .seg button { height: 26px; }
-  select { height: 30px; }
-  .rk { margin-top: 4px; font-size: 24px; }
-  .stats { margin-block: 8px; padding-top: 8px; }
-  .stat b { font-size: 22px; }
-  th, td { padding-block: 4px; }
-  .gen { height: 34px; margin-top: 8px; }
+  .costbar { position: sticky; top: 0; z-index: 1; background: var(--work); }
+  .costbar button { height: 40px; }
+  .costpane iframe { flex: 1 0 auto; height: calc(100% - 57px); }
 }
 </style>
 </head>
 <body>
-<div class="page">
+<div class="app" id="app" data-view="">
 <header class="top">
-  <h1>Alberta Collision Risk Map</h1>
+  <div class="brand">
+    <a class="help-btn back" href="/" aria-label="Back to site" title="Back to site"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3.5M7.5 4 3.5 8l4 4"/></svg><span>Back to site</span></a>
+    <h1>Alberta Collision Risk Map</h1>
+    <button class="help-btn" id="about-open" aria-expanded="false" aria-controls="about" aria-label="What is this?" title="What is this?"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.4v3.8M8 4.9v.1"/></svg><span>What is this?</span></button>
+  </div>
+  <form class="search" id="search" role="search">
+    <input type="search" id="q" list="hwys" placeholder="Search a highway or segment, e.g. 2A" aria-label="Search a highway or segment" autocomplete="off">
+    <datalist id="hwys"></datalist>
+    <span class="qmsg" id="qmsg" role="status"></span>
+  </form>
   <div class="tools">
-    <div class="pill pillseg" role="group" aria-label="Basemap">
+    <button class="help-btn" id="guide-open" aria-expanded="false" aria-controls="guide" aria-label="How to use" title="How to use"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M6.2 6.3a1.85 1.85 0 1 1 2.6 1.7c-.55.25-.8.65-.8 1.25v.15M8 11.5v.1"/></svg><span>How to use</span></button>
+    <div class="basemap" role="group" aria-label="Basemap">
       <span class="pl">Basemap</span>
-      <div class="seg" id="seg-base">
-        <button data-b="map" aria-pressed="true">Map</button>
-        <button data-b="sat" aria-pressed="false">Satellite</button>
+      <div class="tabs" id="seg-base">
+        <button data-b="map" aria-pressed="false">Map</button>
+        <button data-b="sat" aria-pressed="true">Satellite</button>
         <button data-b="none" aria-pressed="false">None</button>
       </div>
     </div>
-    <button class="pill" id="theme" aria-label="Colour theme">Theme: auto</button>
+    <button id="theme" aria-label="Colour theme">Theme: auto</button>
   </div>
 </header>
-<div class="grid">
+<main class="grid">
   <div class="mapbox">
     <canvas id="map" aria-label="Map of scored highway segments"></canvas>
     <div class="zoom">
-      <button id="zin" aria-label="Zoom in">+</button>
-      <button id="zout" aria-label="Zoom out">&minus;</button>
-      <button id="zfit" aria-label="Show the whole province" style="font-size:12px">Fit</button>
+      <button id="zin" aria-label="Zoom in" title="Zoom in">+</button>
+      <button id="zout" aria-label="Zoom out" title="Zoom out">&minus;</button>
+      <button id="zfit" aria-label="Show the whole province" title="Show the whole province">Fit</button>
     </div>
+    <div class="chip" id="chip" hidden><span id="chip-t"></span><button class="text" id="chip-x">Cancel</button></div>
     <div class="legend" aria-live="polite">
       <div id="lg-title"></div>
       <div class="bar" id="lg-bar"></div>
       <div class="ticks"><span id="lg-a"></span><span id="lg-b"></span><span id="lg-c"></span></div>
     </div>
     <div class="basenote" id="basenote" hidden>Basemap unavailable (no internet). The map still works without it.</div>
-    <div class="attr" id="attr">Basemap: Esri, HERE, Garmin, OpenStreetMap contributors</div>
-    <div class="costpane" id="costpane" hidden><div class="costbar"><button class="pill" id="costclose">Back to map</button></div></div>
+    <div class="attr" id="attr">Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community</div>
+    <aside class="guide" id="guide" role="dialog" aria-labelledby="guide-t" hidden>
+      <div class="ghead"><span id="guide-n"></span><button class="text" id="guide-close">Close</button></div>
+      <div class="progress" id="guide-bar" aria-hidden="true"></div>
+      <div class="gbody" aria-live="polite"><h2 id="guide-t"></h2><div id="guide-b"></div></div>
+      <div class="gnav"><button class="btn" id="guide-prev">Previous</button><button class="btn primary" id="guide-next">Next</button></div>
+    </aside>
+    <div class="costpane" id="costpane" hidden><div class="costbar"><button id="costclose">&larr; Back to map</button></div></div>
   </div>
-  <div class="side">
-    <section class="panel filters">
-      <h2>Filters</h2>
+  <aside class="analysis" aria-label="Filters and ranked segments">
+    <section class="filters">
+      <div class="head"><h2>Filters</h2><button class="text" id="reset">Reset</button></div>
       <div class="field">
-        <span class="lab">Ranking</span>
-        <div class="seg" id="seg-rank" role="group" aria-label="Ranking">
-          <button data-k="0" aria-pressed="true">Surroundings</button>
-          <button data-k="1" aria-pressed="false">With history</button>
-          <button data-k="2" aria-pressed="false">Ungulates</button>
+        <span class="lab">Risk selection</span>
+        <div class="seg" id="presets" role="group" aria-label="Risk selection">
+          <button data-p="risk" aria-pressed="false" title="The top 5% of roads in the province">Highest risk</button>
+          <button data-p="short" aria-pressed="false" title="The 50 priced sites, best value first">Shortlist</button>
+          <button data-p="mine" aria-pressed="false" title="Pick a road, then see its maintenance area">My area</button>
         </div>
       </div>
       <div class="field">
-        <span class="lab">Colour by</span>
-        <div class="seg" id="seg-color" role="group" aria-label="Colour by">
-          <button data-m="score" aria-pressed="true">Score</button>
-          <button data-m="area" aria-pressed="false">Rank in area</button>
+        <span class="lab">Ranking methodology</span>
+        <div class="seg" id="seg-rank" role="group" aria-label="Ranking methodology">
+          <button data-k="0" aria-pressed="true" title="Road type, traffic and surroundings, not the road's own records">Road &amp; land</button>
+          <button data-k="1" aria-pressed="false" title="Also counts the records logged on each stretch">+ Past records</button>
+          <button data-k="2" aria-pressed="false" title="Hoofed animals other than deer, such as moose and elk">Moose &amp; elk</button>
         </div>
       </div>
       <div class="field">
-        <label for="area">Maintenance area</label>
+        <span class="lab">Comparison</span>
+        <div class="seg" id="seg-color" role="group" aria-label="Comparison">
+          <button data-m="score" aria-pressed="true" title="Colours use one scale for the whole province">All Alberta</button>
+          <button data-m="area" aria-pressed="false" title="Colours show rank among roads in the same maintenance area">Within each area</button>
+        </div>
+      </div>
+      <div class="field" id="f-area">
+        <label class="lab" for="area" title="Highway maintenance contract area">Maintenance area</label>
         <select id="area"></select>
       </div>
-      <div class="check"><input type="checkbox" id="rel"><label for="rel">Reliable areas only</label></div>
-      <div class="check"><input type="checkbox" id="lim"><label for="lim">Only the top</label>
-        <div class="row"><input type="range" id="top" min="1" max="25" value="5" aria-label="Top percent"><span class="val" id="topv">5%</span></div></div>
+      <div class="field" id="f-more">
+        <span class="lab">Additional filtering</span>
+        <div class="check" title="Areas with enough records, and steady from year to year"><input type="checkbox" id="rel"><label for="rel">Well-recorded areas only</label></div>
+        <div class="check" title="Keep only the highest-ranked share of segments"><input type="checkbox" id="lim"><label for="lim">Only the top</label>
+          <div class="row"><input type="range" id="top" min="1" max="25" value="5" aria-label="Top percent" disabled><span class="val" id="topv">5%</span></div></div>
+      </div>
     </section>
-    <div class="right">
-      <section class="panel" id="detail-panel">
-        <h2>Selected segment</h2>
-        <div id="detail"></div>
-      </section>
-      <section class="panel help">
-        <h2>How to read this</h2>
-        <details open><summary>What a score means</summary>
-          <p>A score is the expected number of large-animal carcass records (deer, moose, elk and other ungulates) on that segment in a year, from the 2021 to 2025 records.</p>
-          <p>Most of the ranking is exposure: about 90% of the top 5% of segments are in the top traffic decile. It shows where recorded collisions are likely, not where animals are most numerous.</p>
-        </details>
-        <details open><summary>Comparing areas</summary>
-          <p>Reporting differs about 25-fold between maintenance areas (1.9 to 47.1 records per 100 km a year), so compare segments inside one area. Use &ldquo;Rank in area&rdquo; or the area menu. A quiet area is not a safe one.</p>
-          <p>&ldquo;Reliable areas&rdquo; are the nine areas with at least 11 records per 100 km a year and a steady year-to-year level (504, 508, 509, 514, 516, 520, 521, 522, 524).</p>
-        </details>
-        <details open><summary>The three rankings</summary>
-          <p>&ldquo;With history&rdquo; adds each segment's own records, which finds persistent hotspots but scores segments with no record down. A segment's own records mix real collisions with how well that stretch is recorded, and we cannot tell the two apart: read a big uplift over &ldquo;Surroundings&rdquo; as persistently high records, cause unconfirmed, and check the stretch before building. &ldquo;Ungulates&rdquo; adds predicted animal abundance; that gain was not confirmed on the fresh holdout.</p>
-        </details>
-      </section>
-    </div>
-    <section class="panel toplist">
-      <h2>Top 15 in view<span>expected records a year</span></h2>
+    <section class="toplist">
+      <div class="head"><h2 id="list-title">Top 15 in view</h2><span class="metric" id="list-sub">Expected records a year</span></div>
+      <div class="cols" aria-hidden="true"><span>Rank</span><span>Segment</span><span>ID</span><span id="list-col">/ yr</span></div>
       <ol class="list" id="list"></ol>
     </section>
+  </aside>
+  <aside class="inspector" aria-label="Selected segment">
+    <section id="detail-panel"><div id="detail" aria-live="polite"></div></section>
+  </aside>
+</main>
+<nav class="tabbar" id="tabbar" aria-label="Panels">
+  <button data-v="" aria-pressed="true">Map</button>
+  <button data-v="filters" aria-pressed="false">Filters</button>
+  <button data-v="list" aria-pressed="false">List</button>
+  <button data-v="segment" aria-pressed="false">Segment</button>
+</nav>
+</div>
+<aside class="drawer" id="about" role="dialog" aria-labelledby="about-h" hidden>
+  <div class="dhead"><h2 id="about-h">What is this?</h2><button class="text" id="about-close">Close</button></div>
+  <div class="dbody">
+    <p>A planning tool that ranks pieces of Alberta's highways by how many wildlife carcass records to expect on them, to help decide where crossing structures could prevent the most collisions for the money.</p>
+    <details open><summary>What is on the map</summary>
+      <p>Alberta's numbered highways, cut into 15,000 segments of about 2 km (29,868 km in all).</p>
+      <p>14,769 segments in 25 highway maintenance areas have a score. The rest, mostly national park roads, are grey and have none.</p>
+    </details>
+    <details><summary>What a score means</summary>
+      <p><strong>Expected records a year</strong> is how many large-animal carcasses (deer, moose, elk and other hoofed animals) the model expects to be logged on a segment in one year. It was built from 23,138 records, 2021 to 2025.</p>
+      <p>A record is a carcass that was logged, not every collision. A score is not the chance that a driver will hit an animal.</p>
+      <p><strong>Most of the ranking is exposure:</strong> about 90% of the top 5% of segments are in the top traffic decile. It shows where recorded collisions are likely, not where animals are most numerous.</p>
+    </details>
+    <details><summary>Predicted and recorded</summary>
+      <dl>
+        <dt>Expected / year</dt><dd>The model's estimate from the road and its surroundings, with every area treated as recording at an average level.</dd>
+        <dt>Recorded / year</dt><dd>Carcasses actually logged on that segment, averaged over 2021 to 2025. It counts all large animals, whichever ranking is chosen.</dd>
+      </dl>
+      <p>The two can differ a lot: counts on 2 km of road vary by chance, areas record differently, and the model does not know everything about a place.</p>
+    </details>
+    <details><summary>The three rankings</summary>
+      <p>Money for crossings is limited, so segments are ranked to show where to look first. On highways hidden from the model during testing, the 10% of road it rated riskiest held 48% of the records; picking at random would give 10%.</p>
+      <dl>
+        <dt>Road &amp; land</dt><dd>Road type, lanes, speed, nearby traffic, the land around the road and its height. The score is not adjusted for the segment's own record count.</dd>
+        <dt>+ Past records</dt><dd>The Road &amp; land score, raised where a segment logged more carcasses than expected and lowered where it logged fewer, including none.</dd>
+        <dt>Moose &amp; elk</dt><dd>Only moose, elk and other hoofed animals except deer. It also uses predicted animal abundance.</dd>
+      </dl>
+    </details>
+    <details><summary>Why a rank changes between rankings</summary>
+      <p>Each ranking counts different evidence. For example, segment 2-9-001 is 2nd in its area by Road &amp; land but 157th with past records, because far fewer carcasses were logged there than expected.</p>
+      <p>Past records mix real collisions with how well a stretch is recorded, and we cannot tell the two apart. <strong>Read a big uplift over Road &amp; land as persistently high records, cause unconfirmed, and check the stretch before building.</strong></p>
+    </details>
+    <details><summary>Comparing areas</summary>
+      <p><strong>A quiet area is not a safe one.</strong></p>
+      <p>Recording differs about 25-fold between maintenance areas (1.9 to 47.1 records per 100 km a year), so compare segments inside one area.</p>
+      <p>The nine well-recorded areas have at least 11 records per 100 km a year and a steady yearly level: 504, 508, 509, 514, 516, 520, 521, 522, 524.</p>
+    </details>
+    <div class="actions"><button class="btn primary" data-help="guide">How to use the map</button></div>
   </div>
-</div>
-</div>
+</aside>
 <div class="tip" id="tip" hidden></div>
 <script src="cost_data/index.js"></script>
 <script>
@@ -285,14 +493,13 @@ const D = {"id":["1-0-015","1-0-016","1-0-017","1-0-018","1-0-019","1-0-020","1-
 (function () {
 "use strict";
 const N = D.id.length, NA = D.areas.length;
-// ramp: blue, teal, yellow, orange, red, plum, interpolated to NB steps
-const STOPS = ["#3f9bd6", "#46c2b4", "#f6e05e", "#fba43a", "#e5483f", "#8a1566"], NB = 24;
+// risk ramps: lightness rises steadily on dark backgrounds and falls steadily on light ones, so the highest
+// scores always stand out most
+const NB = 24;
+const RAMPS = { dark: ["#5b5f9e", "#8a61a8", "#bd649c", "#e46f7c", "#f6925f", "#fcbd5c", "#fdeca0"],
+                light: ["#d9a53c", "#dd8038", "#cf5a49", "#b23a64", "#8c2874", "#5f1d70", "#32135c"] };
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-const PAL = Array.from({ length: NB }, (_, b) => {
-  const u = b / (NB - 1) * (STOPS.length - 1), j = Math.min(STOPS.length - 2, Math.floor(u)), f = u - j;
-  const A = hex(STOPS[j]), B = hex(STOPS[j + 1]);
-  return "rgb(" + A.map((a, i) => Math.round(a + (B[i] - a) * f)).join(",") + ")";
-});
+let PAL = [], palKey = "";
 const RAD = Math.PI / 180;
 const el = id => document.getElementById(id);
 const dark = () => { const t = document.documentElement.dataset.theme; return t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches); };
@@ -321,7 +528,12 @@ let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9;
 for (let i = 0; i < G.n; i++) { bx0 = Math.min(bx0, G.B[4*i]); by0 = Math.min(by0, G.B[4*i+1]); bx1 = Math.max(bx1, G.B[4*i+2]); by1 = Math.max(by1, G.B[4*i+3]); }
 
 // ---- state -----------------------------------------------------------------------------------------
-const S = { k: 0, mode: "score", area: -1, rel: false, lim: false, top: 5, sel: -1, bm: "map" };
+const S = { k: 0, mode: "score", area: -1, rel: false, lim: false, top: 5, sel: -1, bm: "sat", hwy: null, short: false, pick: false, preset: null };
+// cost drawings: cost_data/index.js (src/cost/19-drawing_data.py) lists the priced segments; without it nothing is shown
+const COST = new Map(((window.COST_INDEX || {}).sites || []).map(s => [s.code, s]));
+const SHORT = D.id.map(c => (COST.get(c) || {}).shortlist ? 1 : 0), HAS_SHORT = SHORT.includes(1);
+const MAJOR = D.hwy.map(h => parseInt(h, 10) < 500);
+const roadName = i => "Highway " + D.hwy[i] + " &middot; Area " + D.areas[D.cma[i]];
 const areaN = new Array(NA).fill(0); for (let i = 0; i < N; i++) areaN[D.cma[i]]++;
 const logLo = [], logHi = [], medv = [];
 for (let k = 0; k < 3; k++) {
@@ -337,7 +549,8 @@ function recompute() {
   order = []; for (let b = 0; b < NB; b++) order.push([]);
   let shown = 0;
   for (let i = 0; i < N; i++) {
-    let ok = (S.area < 0 || D.cma[i] === S.area) && (!S.rel || D.rel[i] === 1);
+    let ok = (S.area < 0 || D.cma[i] === S.area) && (!S.rel || D.rel[i] === 1)
+      && (S.hwy === null || D.hwy[i] === S.hwy) && (!S.short || SHORT[i] === 1);
     if (ok && S.lim) ok = (S.area >= 0 ? D.ra[k][i] : D.r[k][i]) <= cut;
     pass[i] = ok ? 1 : 0;
     if (!ok) continue;
@@ -349,16 +562,27 @@ function recompute() {
   }
   legend(); draw(); scheduleList();
 }
-const RAMP = "linear-gradient(90deg," + PAL.join(",") + ")";
+function palette() {
+  const key = S.bm === "sat" || dark() ? "dark" : "light";
+  if (key === palKey) return false;
+  const stops = RAMPS[palKey = key];
+  PAL = Array.from({ length: NB }, (_, b) => {
+    const u = b / (NB - 1) * (stops.length - 1), j = Math.min(stops.length - 2, Math.floor(u)), f = u - j;
+    const A = hex(stops[j]), B = hex(stops[j + 1]);
+    return "rgb(" + A.map((a, i) => Math.round(a + (B[i] - a) * f)).join(",") + ")";
+  });
+  return true;
+}
 function legend() {
   const k = S.k;
-  el("lg-bar").style.background = RAMP;
+  palette();
+  el("lg-bar").style.background = "linear-gradient(90deg," + PAL.join(",") + ")";
   const f = v => v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v.toFixed(2);
   if (S.mode === "score") {
-    el("lg-title").textContent = "Expected records per segment per year (log scale)";
+    el("lg-title").textContent = "Expected records a year (log scale)";
     el("lg-a").textContent = f(Math.exp(logLo[k])) + " or less"; el("lg-b").textContent = "median " + f(medv[k]); el("lg-c").textContent = f(Math.exp(logHi[k])) + " or more";
   } else {
-    el("lg-title").textContent = "Rank inside the segment's own maintenance area";
+    el("lg-title").textContent = "Rank within maintenance area";
     el("lg-a").textContent = "lowest"; el("lg-b").textContent = ""; el("lg-c").textContent = "highest";
   }
 }
@@ -395,42 +619,51 @@ function vis(g, i) {
 const tiles = new Map(); let tileOk = 0, tileBad = 0;
 const ATTR = { map: "Basemap: Esri, HERE, Garmin, OpenStreetMap contributors", sat: "Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community" };
 const styleKey = () => S.bm === "sat" ? "s" : dark() ? "d" : "l";
-function tileURL(z, x, y) {
-  if (S.bm === "sat") return "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/" + z + "/" + y + "/" + x;
-  const style = dark() ? "World_Dark_Gray_Base" : "World_Light_Gray_Base";
-  return "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/" + style + "/MapServer/tile/" + z + "/" + y + "/" + x;
+function tileURL(layer, z, x, y) {
+  const at = "/MapServer/tile/" + z + "/" + y + "/" + x, host = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+  if (S.bm === "sat") return host + "World_Imagery" + at;
+  return host + "Canvas/World_" + (dark() ? "Dark" : "Light") + "_Gray_" + layer + at;
 }
-function getTile(z, x, y) {
-  const key = styleKey() + z + "/" + x + "/" + y;
+// the dark canvas is a flat mid grey; darken it to the workspace and spread land from water
+function deepen(img) {
+  const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+  const g = c.getContext("2d"); g.filter = "grayscale(1) brightness(0.8) contrast(1.16)"; g.drawImage(img, 0, 0);
+  return c;
+}
+function getTile(layer, z, x, y) {
+  const key = styleKey() + layer + z + "/" + x + "/" + y;
   let t = tiles.get(key);
   if (!t) {
-    if (tiles.size > 700) { let n = 0; for (const k of tiles.keys()) { tiles.delete(k); if (++n > 250) break; } }
-    t = { img: new Image(), ok: false }; tiles.set(key, t);
-    t.img.onload = () => { t.ok = true; tileOk++; el("basenote").hidden = true; draw(); };
-    t.img.onerror = () => { tileBad++; if (tileBad > 5 && !tileOk) el("basenote").hidden = S.bm === "none"; };
-    t.img.src = tileURL(z, x, y);
+    if (tiles.size > 900) { let n = 0; for (const k of tiles.keys()) { tiles.delete(k); if (++n > 300) break; } }
+    const img = new Image(), shade = layer === "Base" && styleKey() === "d";
+    t = { img, ok: false }; tiles.set(key, t);
+    img.onload = () => { if (shade) { t.img = deepen(img); } t.ok = true; tileOk++; el("basenote").hidden = true; draw(); };
+    img.onerror = () => { tileBad++; if (tileBad > 5 && !tileOk) el("basenote").hidden = S.bm === "none"; };
+    img.src = tileURL(layer, z, x, y);
   }
   return t;
 }
-function drawLevel(z) {
+function drawLevel(layer, z) {
   const n = 2 ** z, size = 2 * Math.PI / n;
   const wx0 = camX - W / 2 / kz, wx1 = camX + W / 2 / kz, wy0 = camY - H / 2 / kz, wy1 = camY + H / 2 / kz;
   const tx0 = Math.max(0, Math.floor((wx0 + Math.PI) / size)), tx1 = Math.min(n - 1, Math.floor((wx1 + Math.PI) / size));
   const ty0 = Math.max(0, Math.floor((wy0 + Math.PI) / size)), ty1 = Math.min(n - 1, Math.floor((wy1 + Math.PI) / size));
   if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) > 90) return;
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
-    const t = getTile(z, tx, ty);
+    const t = getTile(layer, z, tx, ty);
     if (t.ok) cx.drawImage(t.img, sx(tx * size - Math.PI), sy(ty * size - Math.PI), size * kz + 0.6, size * kz + 0.6);
   }
 }
+const tileZoom = () => Math.max(3, Math.min(S.bm === "sat" ? 15 : 12, Math.round(Math.log2(2 * Math.PI * kz / 256))));
 function drawTiles() {
-  const z = Math.max(3, Math.min(S.bm === "sat" ? 15 : 12, Math.round(Math.log2(2 * Math.PI * kz / 256))));
-  if (z > 3) drawLevel(z - 1);
-  drawLevel(z);
+  const z = tileZoom();
+  if (z > 3) drawLevel("Base", z - 1);
+  drawLevel("Base", z);
 }
 
 function render() {
   raf = 0; cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.clearRect(0, 0, W, H);
+  if (palette()) legend();
   const sat = S.bm === "sat";
   if (S.bm !== "none") drawTiles();
   cx.lineCap = "round"; cx.lineJoin = "round";
@@ -442,22 +675,39 @@ function render() {
     cx.strokeStyle = sat ? col : ctxc; cx.lineWidth = w; cx.globalAlpha = sat ? 0.9 : a; cx.beginPath(); list(); cx.stroke();
   };
   grey(() => { for (let i = 0; i < C.n; i++) if (vis(C, i)) path(C, i); }, C.n, 1, S.bm === "map" ? 0.7 : 1, "#c3ccd2");
-  grey(() => { for (let i = 0; i < G.n; i++) if (!pass[i] && vis(G, i)) path(G, i); }, G.n, sat ? 1.6 : 1, 0.6, "#dde4e8");
+  // roads filtered out stay as context, numbered highways below 500 a little heavier than secondary ones
+  for (const major of [false, true])
+    grey(() => { for (let i = 0; i < G.n; i++) if (!pass[i] && MAJOR[i] === major && vis(G, i)) path(G, i); }, G.n, (sat ? 0.4 : 0) + (major ? 1.25 : 0.7), 0.6, "#dde4e8");
   cx.globalAlpha = 1;
-  // a thin light or dark edge under the coloured lines keeps them readable over land and water
-  cx.strokeStyle = halo; cx.globalAlpha = sat ? 0.85 : 0.7; cx.lineWidth = lw + (sat ? 2.6 : 1.8); cx.beginPath();
-  for (let b = 0; b < NB; b++) for (const i of order[b] || []) if (vis(G, i)) path(G, i);
-  cx.stroke(); cx.globalAlpha = 1;
-  cx.lineWidth = lw;
-  for (let b = 0; b < NB; b++) {
+  // low scores are thin and faint, high scores wide and solid, so the network reads from the top down
+  const weight = b => 0.62 + 0.68 * (b / (NB - 1)) ** 1.5, fade = b => Math.min(1, 0.42 + 0.95 * (b / (NB - 1)));
+  // an edge under the upper half keeps those lines readable over land, water and imagery
+  cx.strokeStyle = halo; cx.globalAlpha = sat ? 0.8 : 0.55;
+  for (let b = sat ? 0 : NB >> 1; b < NB; b++) {
     const L = order[b]; if (!L || !L.length) continue;
-    cx.strokeStyle = PAL[b]; cx.beginPath();
+    cx.lineWidth = lw * weight(b) + (sat ? 2.2 : 1.6); cx.beginPath();
     for (const i of L) if (vis(G, i)) path(G, i);
     cx.stroke();
   }
+  for (let b = 0; b < NB; b++) {
+    const L = order[b]; if (!L || !L.length) continue;
+    cx.strokeStyle = PAL[b]; cx.lineWidth = lw * weight(b); cx.globalAlpha = sat ? Math.max(0.8, fade(b)) : fade(b); cx.beginPath();
+    for (const i of L) if (vis(G, i)) path(G, i);
+    cx.stroke();
+  }
+  cx.globalAlpha = 1;
+  if (S.bm === "map") drawLevel("Reference", tileZoom());
+  if (S.short) {
+    for (let b = 0; b < NB; b++) for (const i of order[b] || []) {
+      if (!vis(G, i)) continue;
+      const m = (G.O[i] + G.O[i + 1]) >> 1;
+      cx.beginPath(); cx.arc(sx(G.X[m]), sy(G.Y[m]), 4.5, 0, 2 * Math.PI); cx.fillStyle = PAL[b]; cx.fill();
+      cx.lineWidth = 1.25; cx.strokeStyle = sat ? "#ffffff" : css("--ink"); cx.stroke();
+    }
+  }
   if (S.sel >= 0) {
-    cx.beginPath(); path(G, S.sel); cx.strokeStyle = halo; cx.lineWidth = lw + 8; cx.stroke();
-    cx.strokeStyle = css("--ink"); cx.lineWidth = lw + 4; cx.stroke();
+    cx.beginPath(); path(G, S.sel); cx.strokeStyle = sat ? "#ffffff" : css("--ink"); cx.lineWidth = lw + 7.5; cx.stroke();
+    cx.strokeStyle = halo; cx.lineWidth = lw + 4; cx.stroke();
     cx.strokeStyle = PAL[bin[S.sel]] || PAL[NB - 1]; cx.lineWidth = lw + 0.5; cx.stroke();
   }
 }
@@ -482,7 +732,10 @@ cv.addEventListener("pointermove", e => {
 });
 function up(e) {
   const was = ptrs.has(e.pointerId); ptrs.delete(e.pointerId); lastD = 0; if (!ptrs.size) cv.classList.remove("drag");
-  if (was && moved < 6 && e.type === "pointerup") { const r = cv.getBoundingClientRect(); const i = nearest(e.clientX - r.left, e.clientY - r.top, 14); select(i, false); }
+  if (was && moved < 6 && e.type === "pointerup") {
+    const r = cv.getBoundingClientRect(); const i = nearest(e.clientX - r.left, e.clientY - r.top, 14);
+    if (S.pick) { if (i >= 0) pickArea(i); } else choose(i, false);
+  }
 }
 cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
 cv.addEventListener("pointerleave", hideTip);
@@ -505,20 +758,27 @@ function nearest(px, py, tol) {
   }
   return best;
 }
-const NAMES = ["Surroundings", "With history", "Ungulates"];
+const NAMES = ["Road &amp; land", "+ Past records", "Moose &amp; elk"];
 const f2 = v => v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2) : v.toFixed(3);
 function tipHTML(i) {
   const k = S.k;
-  return '<div class="t1">' + D.id[i] + '</div><div class="t2">Highway ' + D.hwy[i] + ' &middot; area ' + D.areas[D.cma[i]] + ' &middot; ' + D.len[i].toFixed(1) + ' km</div>' +
+  return '<div class="t1">' + roadName(i) + '</div><div class="t2">Segment ' + D.id[i] + ' &middot; ' + D.len[i].toFixed(1) + ' km</div>' +
     '<div class="t3"><span>' + NAMES[k] + '</span><b>' + f2(D.s[k][i]) + ' / yr</b></div>' +
     '<div class="t3"><span>Rank in area</span><b>#' + D.ra[k][i].toLocaleString() + ' of ' + areaN[D.cma[i]].toLocaleString() + '</b></div>';
 }
-// cost drawings: cost_data/index.js (src/cost/19-drawing_data.py) lists the priced segments; without it nothing is shown
-const COST = new Map(((window.COST_INDEX || {}).sites || []).map(s => [s.code, s.segment]));
-function costLink(code) {
+// whether the segment is on the priced shortlist (the 50 highest "Road & land" scores among eligible roads), and if not, why
+const OUT_WHY = { urban: "mostly urban", short_segment: "very short segment", area_not_reliable: "area not well recorded" };
+function costBlock(code) {
   if (!COST.size) return '';
-  if (COST.has(code)) return '<button class="gen" data-cost="?segment=' + COST.get(code) + '">Generate cost</button>';
-  return '<p class="note">No cost drawings for this segment. <button class="link" data-cost="">Browse the ' + COST.size.toLocaleString() + ' priced segments</button></p>';
+  const s = COST.get(code);
+  if (!s) return '<p class="note">No cost drawings for this segment. <button class="link" data-cost="">Browse the ' + COST.size.toLocaleString() + ' priced segments</button></p>';
+  let h = '';
+  if (HAS_SHORT) {
+    if (s.shortlist) h += '<p class="status on">On shortlist</p>';
+    else h += '<p class="status">Not shortlisted &middot; ' + ((s.out || []).map(w => OUT_WHY[w] || w).join(", ") || "not among the 50 highest-risk eligible roads") + '</p>';
+  }
+  if (s.doubt) h += '<p class="status doubt">Cost result not credible, check the drawings</p>';
+  return h + '<button class="gen" data-cost="?segment=' + s.segment + '">Generate cost analysis</button>';
 }
 // the drawings open over the map; a new frame each time keeps the browser's Back button on the map page
 function openCost(query) {
@@ -527,13 +787,17 @@ function openCost(query) {
   frame.title = "Crossing cost drawings";
   frame.src = "cost.html" + query + (query ? "&" : "?") + "theme=" + shownTheme();
   const pane = el("costpane");
-  pane.appendChild(frame); pane.hidden = false; hideTip();
+  pane.appendChild(frame); pane.hidden = false; hideTip(); markCost();
   pane.scrollIntoView({ block: "nearest" });
 }
 function closeCost() {
   const pane = el("costpane"), frame = pane.querySelector("iframe");
   if (frame) frame.remove();
-  pane.hidden = true;
+  pane.hidden = true; markCost();
+}
+function markCost() {
+  const b = el("detail").querySelector(".gen");
+  if (b) b.setAttribute("aria-expanded", el("costpane").hidden ? "false" : "true");
 }
 el("detail").addEventListener("click", e => { const b = e.target.closest("[data-cost]"); if (b) openCost(b.dataset.cost); });
 // the drawings follow the map's light or dark theme (they are a separate page, so it is sent as a message)
@@ -548,20 +812,26 @@ addEventListener("message", e => { if (e.data && e.data.costReady) sendTheme(); 
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", sendTheme);
 new MutationObserver(sendTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 el("costclose").onclick = closeCost;
-addEventListener("keydown", e => { if (e.key === "Escape") closeCost(); });
+addEventListener("keydown", e => { if (e.key !== "Escape" || closeHelp()) return; closeCost(); if (S.pick) { S.pick = false; S.preset = null; syncControls(); } });
 function card(i) {
-  const k = S.k, area = D.areas[D.cma[i]], m = areaN[D.cma[i]], top = Math.max(1, Math.round((D.ra[k][i] / m) * 100));
-  let h = '<div class="card-head"><div class="id">' + D.id[i] + '</div><button class="x" id="clr">Clear</button></div>';
-  h += '<div class="rk">#' + D.ra[k][i].toLocaleString() + ' <small>of ' + m.toLocaleString() + ' in area ' + area + ' &middot; top ' + top + '%</small></div>';
-  h += '<div class="stats"><div class="stat"><b>' + f2(D.s[k][i]) + '</b><span>expected records a year</span></div>' +
-    '<div class="stat"><b>' + f2(D.obs[i]) + '</b><span>actual records a year, 2021-25</span></div></div>';
-  h += '<table><tr><th>Ranking</th><th>records/yr</th><th>in area</th><th>overall</th></tr>';
-  for (let j = 0; j < 3; j++) h += '<tr' + (j === k ? ' class="cur"' : '') + '><td>' + NAMES[j] + '</td><td>' + f2(D.s[j][i]) + '</td><td>' + D.ra[j][i].toLocaleString() + '</td><td>' + D.r[j][i].toLocaleString() + '</td></tr>';
-  h += '</table>';
-  if (!D.rel[i]) h += '<p class="warn">Area not marked reliable</p>';
-  return h + costLink(D.id[i]);
+  const k = S.k, m = areaN[D.cma[i]], top = Math.max(1, Math.round((D.ra[k][i] / m) * 100));
+  let h = '<div class="head"><div class="title">' + roadName(i) + '</div><button class="text" id="clr">Clear</button></div>';
+  h += '<div class="meta">Segment ' + D.id[i] + ' &middot; ' + D.len[i].toFixed(1) + ' km</div>';
+  h += '<div class="block rank" title="Rank in this maintenance area by ' + NAMES[k] + '"><b>#' + D.ra[k][i].toLocaleString() + '</b><span>of ' + m.toLocaleString() + ' segments &middot; Top ' + top + '%</span></div>';
+  h += '<div class="block pair"><div title="What the model expects here, by the chosen ranking"><span>Expected / year</span><b>' + f2(D.s[k][i]) + '</b><small>Predicted</small></div>' +
+    '<div title="Large-animal carcass records logged on this segment"><span>Recorded / year</span><b>' + f2(D.obs[i]) + '</b><small>Historical average, 2021&ndash;25</small></div></div>';
+  if (!D.rel[i]) h += '<p class="warn">This area is not well recorded, so a low score does not mean the road is safe.</p>';
+  const cost = costBlock(D.id[i]); if (cost) h += '<div class="block">' + cost + '</div>';
+  h += '<div class="block"><h3>Ranking comparison</h3><table><thead><tr><th>Method</th><th>Records/yr</th><th>Area rank</th><th>Overall</th></tr></thead><tbody>';
+  for (let j = 0; j < 3; j++) h += '<tr' + (j === k ? ' class="cur" aria-current="true"' : '') + '><td>' + NAMES[j] + '</td><td>' + f2(D.s[j][i]) + '</td><td>' + D.ra[j][i].toLocaleString() + '</td><td>' + D.r[j][i].toLocaleString() + '</td></tr>';
+  return h + '</tbody></table></div>';
 }
-const EMPTY = '<p class="prompt">Click a road on the map, or one in the list.</p>';
+const EMPTY = '<div class="intro">' +
+  '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 43 20 5M35 43 28 5M24 41v-6M24 29v-5M24 18v-4M24 9V7"/></svg>' +
+  '<h2>Explore Alberta\'s highway network</h2>' +
+  '<p>Click a road on the map, or choose a row in the ranking list, to see its rank, records and cost analysis.</p>' +
+  '<div class="actions"><button class="btn primary" data-help="guide">How to use</button><button class="btn" data-help="about">What is this?</button></div>' +
+  '<ul><li>Search a highway (2A) or a segment (2-10-000).</li><li>Shortlist shows the 50 priced crossing sites.</li><li>Compare roads inside one maintenance area: recording differs between areas.</li></ul></div>';
 const tip = el("tip");
 function hover(px, py, cxm, cym) {
   if (ptrs.size) return;
@@ -577,47 +847,213 @@ function select(i, center) {
   if (i !== S.sel) closeCost();
   S.sel = i;
   el("detail").innerHTML = i >= 0 ? card(i) : EMPTY;
-  // the reading notes are all open until a segment is chosen, then closed to make room for it
-  document.querySelectorAll(".help details").forEach(d => d.open = i < 0);
+  markCost(); markTour();
   const c = el("clr"); if (c) c.onclick = () => select(-1, false);
+  // the address keeps the chosen segment, so the link can be shared; replaced, so Back still leaves the page
+  try { history.replaceState(null, "", i >= 0 ? "#segment=" + D.id[i] : location.pathname + location.search); } catch (e) {}
   if (i >= 0 && center) {
     const a = G.O[i], b = G.O[i + 1], m = (a + b) >> 1; camX = G.X[m]; camY = G.Y[m]; if (kz < k0 * 12) kz = k0 * 12;
   }
   draw(); scheduleList();
 }
 
+// ---- panels below desktop width -----------------------------------------------------------------------
+const narrow = matchMedia("(max-width: 1099px)"), phone = matchMedia("(max-width: 759px)");
+function setView(v) {
+  el("app").dataset.view = v;
+  el("tabbar").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v ? "true" : "false"));
+}
+el("tabbar").querySelectorAll("button").forEach(b => b.onclick = () => setView(b.dataset.v));
+// a segment picked by the user (map, list, search or link): show it, and keep it on a phone's smaller map
+function choose(i, center) {
+  select(i, center || (i >= 0 && phone.matches));
+  if (i >= 0 && narrow.matches) setView("segment");
+}
+
+// ---- help: "What is this?" and the walkthrough; neither blocks the map -------------------------------------
+const STEPS = [
+  { title: "Explore the map", view: "", on: [".zoom", "#seg-base"],
+    text: ["Drag to move. Scroll, pinch or use <strong>+</strong> and <strong>&minus;</strong> to zoom. <strong>Fit</strong> shows the whole province.",
+           "Under <strong>Basemap</strong>, choose <strong>Satellite</strong>, <strong>Map</strong> (with place names) or <strong>None</strong>."] },
+  { title: "Read the colours", view: "", on: [".legend"], scale: true,
+    text: ["Each road is coloured by its score; the legend gives the values. Higher scores are also drawn wider and more solid.",
+           "Grey roads are filtered out or have no score."] },
+  { title: "Select a segment", view: "list", on: [".toplist"], inset: true,
+    text: ["Click a road on the map, or a row in the list. You can also search a highway or a segment code.",
+           "The segment panel shows its rank, expected and recorded carcasses, shortlist status and the three rankings. <strong>Clear</strong> deselects it."] },
+  { title: "Explore the rankings", view: "filters", on: ["#presets"],
+    text: ["The list shows the 15 highest segments in view and changes as you move the map.",
+           "<strong>Highest risk</strong> keeps the top 5% in the province. <strong>Shortlist</strong> lists the 50 priced sites by collisions prevented per $1M. <strong>My area</strong> lets you click a road to see its maintenance area."] },
+  { title: "Change the ranking", view: "filters", on: ["#seg-rank"],
+    text: ["<strong>Road &amp; land</strong>: the road, its traffic and surroundings.",
+           "<strong>+ Past records</strong>: that score raised or lowered by what was logged on the segment.",
+           "<strong>Moose &amp; elk</strong>: hoofed animals other than deer."] },
+  { title: "Apply filters", view: "filters", on: ["#f-area", "#f-more"],
+    text: ["Pick a <strong>Maintenance area</strong>, or keep <strong>Well-recorded areas only</strong> (the nine with enough, steady records).",
+           "<strong>Only the top</strong> keeps that share of segments by the chosen ranking: of the province, or of the area if you picked one. <strong>Reset</strong> clears the filters."] },
+  { title: "Compare segments and areas", view: "filters", on: ["#seg-color"],
+    text: ["<strong>All Alberta</strong> colours every road on one scale. <strong>Within each area</strong> colours it by its rank inside its own area.",
+           "This changes map colours only; the list and rank numbers stay the same. The segment panel gives both area and overall ranks.",
+           "<strong>A quiet area is not a safe one.</strong>"] },
+  { title: "Generate a cost analysis", view: "segment", on: [".gen", "#detail-panel"], first: true, inset: true,
+    text: ["Select a segment, then <strong>Generate cost analysis</strong>: an underpass or overpass price with its range, collisions prevented over 75 years with fencing, the value per $1M, things to check and four drawings.",
+           "It always uses the Road &amp; land score. Use it to compare sites, not to budget: design, land, utilities, foundations and drainage are not included, and no site has been checked on the ground."] },
+];
+let step = 0, viewBefore = "";
+const guideOpen = () => !el("guide").hidden;
+const topHeight = () => document.documentElement.style.setProperty("--top-h", document.querySelector(".top").offsetHeight + "px");
+function markTour() {
+  document.querySelectorAll(".tour").forEach(e => e.classList.remove("tour", "inset"));
+  if (!guideOpen()) return;
+  const s = STEPS[step];
+  let found = s.on.map(q => document.querySelector(q)).filter(Boolean);
+  if (s.first) found = found.slice(0, 1);
+  found.forEach(e => { e.classList.add("tour"); if (s.inset && !e.matches(".gen")) e.classList.add("inset"); });
+  if (found[0]) found[0].scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+function showStep(n) {
+  step = Math.max(0, Math.min(STEPS.length - 1, n));
+  const s = STEPS[step];
+  el("guide-n").textContent = "Step " + (step + 1) + " of " + STEPS.length;
+  el("guide-bar").innerHTML = STEPS.map((_, i) => '<i' + (i <= step ? ' class="done"' : '') + '></i>').join("");
+  el("guide-t").textContent = s.title;
+  el("guide-b").innerHTML = s.text.map(p => "<p>" + p + "</p>").join("") + (s.scale
+    ? '<div class="swatch" style="background:linear-gradient(90deg,' + PAL.join(",") + ')"></div><div class="swatch-ends"><span>Lower</span><span>Higher</span></div>' : "");
+  el("guide-prev").disabled = step === 0;
+  el("guide-next").textContent = step === STEPS.length - 1 ? "Finish" : "Next";
+  // below desktop width, open the panel the step talks about
+  el("app").classList.add("guiding");
+  document.documentElement.style.setProperty("--guide-h", el("guide").offsetHeight + "px");
+  if (narrow.matches) setView(s.view || (phone.matches ? "" : "filters"));
+  markTour();
+}
+function openGuide() {
+  closeAbout();
+  if (!guideOpen()) viewBefore = el("app").dataset.view;
+  topHeight(); el("guide").hidden = false; el("guide-open").setAttribute("aria-expanded", "true");
+  showStep(0); el("guide-next").focus({ preventScroll: true });
+}
+function closeGuide(back) {
+  if (!guideOpen()) return false;
+  el("guide").hidden = true; el("app").classList.remove("guiding"); el("guide-open").setAttribute("aria-expanded", "false"); markTour();
+  if (narrow.matches && S.sel < 0) setView(viewBefore);
+  if (back) el("guide-open").focus({ preventScroll: true });
+  return true;
+}
+function openAbout() {
+  closeGuide(); hideTip(); topHeight();
+  el("about").hidden = false; el("about-open").setAttribute("aria-expanded", "true"); el("about-close").focus({ preventScroll: true });
+}
+function closeAbout(back) {
+  if (el("about").hidden) return false;
+  el("about").hidden = true; el("about-open").setAttribute("aria-expanded", "false");
+  if (back) el("about-open").focus({ preventScroll: true });
+  return true;
+}
+function closeHelp() { return closeGuide(true) || closeAbout(true); }
+el("guide-open").onclick = () => { if (!closeGuide()) openGuide(); };
+el("about-open").onclick = () => { if (!closeAbout()) openAbout(); };
+el("guide-close").onclick = () => closeGuide(true);
+el("about-close").onclick = () => closeAbout(true);
+el("guide-prev").onclick = () => showStep(step - 1);
+el("guide-next").onclick = () => { if (step === STEPS.length - 1) closeGuide(true); else showStep(step + 1); };
+el("guide").addEventListener("keydown", e => { if (e.key === "ArrowRight") showStep(step + 1); if (e.key === "ArrowLeft") showStep(step - 1); });
+document.addEventListener("click", e => { const b = e.target.closest("[data-help]"); if (b) (b.dataset.help === "guide" ? openGuide : openAbout)(); });
+addEventListener("resize", topHeight);
+
 // ---- the list of the highest-ranked segments in view -------------------------------------------------
 let lt = 0;
 function scheduleList() { clearTimeout(lt); lt = setTimeout(buildList, 90); }
 function buildList() {
-  const k = S.k, inView = [];
-  for (let i = 0; i < G.n; i++) if (pass[i] && vis(G, i)) inView.push(i);
-  inView.sort((a, b) => D.s[k][b] - D.s[k][a]);
-  const top = inView.slice(0, 15), ol = el("list"); ol.innerHTML = "";
-  if (!top.length) { ol.innerHTML = '<li style="cursor:default"><span class="n empty">No segments in view.</span></li>'; return; }
+  const k = S.k, found = [];
+  // normally the 15 highest in view; for the shortlist all of its sites, ordered by value
+  const value = i => COST.get(D.id[i]).perMillion;
+  for (let i = 0; i < G.n; i++) if (pass[i] && (S.short || vis(G, i))) found.push(i);
+  found.sort(S.short ? (a, b) => value(b) - value(a) : (a, b) => D.s[k][b] - D.s[k][a]);
+  el("list-title").textContent = S.short ? "Shortlist" : "Top 15 in view";
+  el("list-sub").textContent = S.short ? "Collisions prevented per $1M" : "Expected records a year";
+  el("list-col").textContent = S.short ? "Value" : "/ yr";
+  const focused = el("list").contains(document.activeElement);
+  const top = S.short ? found : found.slice(0, 15), ol = el("list"); ol.innerHTML = "";
+  if (!top.length) { ol.innerHTML = '<li class="empty">' + (S.short ? "No shortlisted sites match these filters." : "No segments in view. Zoom out or reset the filters.") + '</li>'; return; }
   top.forEach((i, n) => {
-    const li = document.createElement("li"); if (i === S.sel) li.className = "on";
-    li.innerHTML = '<span class="n">' + (n + 1) + '</span><span>' + D.id[i] + '</span><span class="v">' + f2(D.s[k][i]) + '</span>';
-    li.onclick = () => select(i, true); ol.appendChild(li);
+    const li = document.createElement("li"); if (i === S.sel) { li.className = "on"; li.setAttribute("aria-current", "true"); }
+    li.tabIndex = 0;
+    li.innerHTML = '<span class="n">' + (n + 1) + '</span><span class="nm">Hwy ' + D.hwy[i] + ' &middot; Area ' + D.areas[D.cma[i]] + '</span><span class="id">' + D.id[i] + '</span><span class="v">' + (S.short ? Math.round(value(i)) : f2(D.s[k][i])) + '</span>';
+    li.onclick = () => choose(i, true);
+    li.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(i, true); } };
+    ol.appendChild(li);
+    if (focused && i === S.sel) li.focus({ preventScroll: true });
   });
 }
 
 // ---- controls ------------------------------------------------------------------------------------------
-const sel = el("area"); sel.innerHTML = '<option value="-1">All areas</option>' + D.areas.map((a, i) => '<option value="' + i + '">' + a + '</option>').join("");
-sel.onchange = () => { S.area = +sel.value; if (S.area >= 0) { zoomToArea(); } else { fit(); } recompute(); };
-function zoomToArea() {
+const sel = el("area"); sel.innerHTML = '<option value="-1">All areas</option>' + D.areas.map((a, i) => '<option value="' + i + '">Area ' + a + '</option>').join("");
+function zoomWhere(test) {
   let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
-  for (let i = 0; i < N; i++) if (D.cma[i] === S.area) { a = Math.min(a, G.B[4*i]); b = Math.min(b, G.B[4*i+1]); c = Math.max(c, G.B[4*i+2]); d = Math.max(d, G.B[4*i+3]); }
-  kz = Math.min(W / (c - a + 1e-6), H / (d - b + 1e-6)) * 0.88; camX = (a + c) / 2; camY = (b + d) / 2;
+  for (let i = 0; i < N; i++) if (test(i)) { a = Math.min(a, G.B[4*i]); b = Math.min(b, G.B[4*i+1]); c = Math.max(c, G.B[4*i+2]); d = Math.max(d, G.B[4*i+3]); }
+  kz = Math.min(k0 * 60, Math.min(W / (c - a + 1e-6), H / (d - b + 1e-6)) * 0.88); camX = (a + c) / 2; camY = (b + d) / 2;
 }
-function group(id, attr, fn) { const g = el(id); g.querySelectorAll("button").forEach(b => b.onclick = () => { g.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false")); fn(b.dataset[attr]); }); }
-group("seg-rank", "k", v => { S.k = +v; recompute(); if (S.sel >= 0) select(S.sel, false); });
-group("seg-color", "m", v => { S.mode = v; recompute(); });
-el("rel").onchange = e => { S.rel = e.target.checked; recompute(); };
-el("lim").onchange = e => { S.lim = e.target.checked; recompute(); };
+function press(id, attr, value) { el(id).querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset[attr] === String(value) ? "true" : "false")); }
+// make every control show the current state
+function syncControls() {
+  press("seg-rank", "k", S.k); press("seg-color", "m", S.mode); press("presets", "p", S.preset); press("seg-base", "b", S.bm);
+  sel.classList.toggle("set", S.area >= 0);
+  sel.value = S.area; el("rel").checked = S.rel; el("lim").checked = S.lim;
+  el("top").value = S.top; el("top").disabled = !S.lim; el("topv").textContent = S.top + "%";
+  const chip = S.pick ? "Click a road in your area" : S.hwy !== null ? "Highway " + S.hwy + " only" : S.short ? "Shortlisted sites only" : "";
+  el("chip").hidden = !chip; el("chip-t").textContent = chip; el("chip-x").textContent = S.pick ? "Cancel" : "Remove";
+}
+function clearFilters() {
+  Object.assign(S, { k: 0, mode: "score", area: -1, rel: false, lim: false, top: 5, hwy: null, short: false, pick: false, preset: null });
+  el("q").value = ""; el("qmsg").textContent = "";
+}
+// a control changed by hand: no quick view is in force any more
+function changed() { S.preset = null; S.pick = false; syncControls(); recompute(); if (S.sel >= 0) select(S.sel, false); }
+function group(id, attr, fn) { el(id).querySelectorAll("button").forEach(b => b.onclick = () => fn(b.dataset[attr])); }
+group("seg-rank", "k", v => { S.k = +v; changed(); });
+group("seg-color", "m", v => { S.mode = v; changed(); });
+sel.onchange = () => { S.area = +sel.value; if (S.area >= 0) zoomWhere(i => D.cma[i] === S.area); else fit(); changed(); };
+el("rel").onchange = e => { S.rel = e.target.checked; changed(); };
+el("lim").onchange = e => { S.lim = e.target.checked; changed(); };
 el("top").oninput = e => { S.top = +e.target.value; el("topv").textContent = S.top + "%"; if (S.lim) recompute(); };
+el("reset").onclick = () => { clearFilters(); select(-1, false); fit(); syncControls(); recompute(); };
+el("chip-x").onclick = () => { if (!S.pick) { S.hwy = null; S.short = false; el("q").value = ""; fit(); } changed(); };
+group("presets", "p", p => {
+  clearFilters(); select(-1, false); fit(); S.preset = p;
+  if (p === "risk") S.lim = true;
+  if (p === "short") S.short = true;
+  if (p === "mine") S.pick = true;
+  syncControls(); recompute();
+  if (narrow.matches && p === "short") setView("list");
+  if (phone.matches && p === "mine") setView("");
+});
+el("presets").querySelector('[data-p="short"]').hidden = !HAS_SHORT;
+function pickArea(i) {
+  S.pick = false; S.area = D.cma[i]; S.mode = "area";
+  zoomWhere(j => D.cma[j] === S.area); syncControls(); recompute();
+}
+
+// ---- search: a highway number or a segment code ---------------------------------------------------------
+const HWYS = [...new Set(D.hwy)].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+el("hwys").innerHTML = HWYS.map(h => '<option value="Highway ' + h + '"></option>').join("");
+let lastQuery = "";
+function search() {
+  const raw = el("q").value.trim(), q = raw.toLowerCase().replace(/^(highway|hwy)\s*/, ""), say = m => el("qmsg").textContent = m;
+  lastQuery = raw; say("");
+  if (!q) { if (S.hwy !== null) { S.hwy = null; fit(); changed(); } return; }
+  const seg = D.id.findIndex(c => c.toLowerCase() === q);
+  if (seg >= 0) { clearFilters(); el("q").value = raw; syncControls(); recompute(); choose(seg, true); return; }
+  const hwy = HWYS.find(h => h.toLowerCase() === q);
+  if (hwy === undefined) { say("No match. Try 2A or 2-10-000."); return; }
+  Object.assign(S, { hwy, area: -1, short: false }); select(-1, false); zoomWhere(i => D.hwy[i] === hwy); changed();
+}
+el("search").onsubmit = e => { e.preventDefault(); search(); };
+el("q").onchange = () => { if (el("q").value.trim() !== lastQuery) search(); };
+el("q").oninput = () => { el("qmsg").textContent = ""; if (!el("q").value) { lastQuery = ""; search(); } };
+
 group("seg-base", "b", v => {
-  S.bm = v; tileOk = 0; tileBad = 0; el("basenote").hidden = true;
+  S.bm = v; press("seg-base", "b", v); tileOk = 0; tileBad = 0; el("basenote").hidden = true;
   el("attr").hidden = v === "none"; if (v !== "none") el("attr").textContent = ATTR[v];
   draw();
 });
@@ -632,26 +1068,18 @@ if (window.ResizeObserver) new ResizeObserver(resize).observe(cv);
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { tiles.clear(); draw(); });
 new MutationObserver(() => { tiles.clear(); draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 el("detail").innerHTML = EMPTY;
-resize(); recompute();
+if (narrow.matches && !phone.matches) setView("filters");
+syncControls(); palette(); resize(); recompute();
+// open the segment named in the address
+function fromAddress() {
+  const m = location.hash.match(/^#segment=(.+)$/);
+  const i = m ? D.id.indexOf(decodeURIComponent(m[1])) : -1;
+  if (i >= 0 && i !== S.sel) choose(i, true);
+}
+addEventListener("hashchange", fromAddress);
+const opening = location.hash;
+if (opening) requestAnimationFrame(fromAddress);
 
-// "How to read this": while all its sections are open, the text is as large as fits the card
-(() => {
-  const card = document.querySelector(".help"), wide = matchMedia("(min-width: 1100px) and (min-height: 600px)");
-  function fitText() {
-    card.style.removeProperty("--help-size");
-    if (!wide.matches || [...card.querySelectorAll("details")].some(d => !d.open)) return;
-    let low = 11, high = 28;
-    for (let n = 0; n < 12; n++) {
-      const size = (low + high) / 2;
-      card.style.setProperty("--help-size", size + "px");
-      if (card.scrollHeight <= card.clientHeight) low = size; else high = size;
-    }
-    card.style.setProperty("--help-size", low + "px");
-  }
-  card.addEventListener("toggle", () => requestAnimationFrame(fitText), true);
-  if (window.ResizeObserver) new ResizeObserver(fitText).observe(card);
-  fitText();
-})();
 })();
 </script>
 </body>

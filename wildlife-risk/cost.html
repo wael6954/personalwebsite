@@ -5,48 +5,61 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Crossing cost drawings</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'">
 <!--
   Draws a crossing site from the files in cost_data/, which src/cost/19-drawing_data.py writes.
   cost.html?segment=1970 draws one site; cost.html lists the priced sites and searches them.
 -->
 <style>
-  :root { --paper:#ffffff; --ink:#161616; --muted:#6b6b6b; --accent:#161616; --rule:#e2e2e2; color-scheme:light; }
-  :root[data-theme="dark"] { --paper:#1d1d1f; --ink:#f2f2f4; --muted:#a1a1a8; --accent:#f2f2f4; --rule:#38383c; color-scheme:dark; }
+  :root { --paper:#ffffff; --ink:#141414; --muted:#6b6b6b; --accent:#141414; --rule:#dedede; --hover:#efefef; color-scheme:light; }
+  :root[data-theme="dark"] { --paper:#1a1a1a; --ink:#f0f0f0; --muted:#a0a0a0; --accent:#f0f0f0; --rule:#303030; --hover:#262626; color-scheme:dark; }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.45 -apple-system, "Segoe UI", Inter, Helvetica, Arial, sans-serif; }
-  main { max-width:992px; margin:0 auto; padding:28px 16px 80px; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:13px/1.5 "Archivo", "Segoe UI", -apple-system, Helvetica, Arial, sans-serif; font-variant-numeric:tabular-nums; }
+  main { max-width:992px; margin:0 auto; padding:16px 16px 64px; }
   a { color:var(--accent); }
-  nav { display:flex; gap:18px; align-items:center; margin:0 32px 18px; font-size:13.5px; }
-  #theme { margin-left:auto; background:none; color:var(--ink); border:1px solid var(--rule); border-radius:980px; padding:5px 12px; font-size:13px; }
+  nav { display:flex; gap:18px; align-items:center; margin:0 32px 14px; font-size:12.5px; }
+  #theme { margin-left:auto; background:none; color:var(--ink); border:1px solid var(--rule); border-radius:4px; padding:4px 10px; font-size:12px; }
   [hidden] { display:none !important; }
-  h1 { font-size:30px; margin:0 0 12px; letter-spacing:-.015em; padding:0 32px; }
+  button, a, input, summary { transition:background-color .12s, border-color .12s, color .12s; }
+  :focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+  nav a:hover { text-decoration-thickness:2px; }
+  #theme:hover, .search input:hover, .zoomer:hover { border-color:var(--muted); }
+  #theme:hover, .zoomer:hover, summary:hover { background:var(--hover); }
+  button:active, .list tr:active td { background:var(--hover); color:var(--muted); }
+  .search input:focus { border-color:var(--ink); outline:1px solid var(--ink); outline-offset:0; }
+  h1 { font-size:19px; font-weight:700; margin:0 0 4px; padding:0 32px; }
   .sub { color:var(--muted); margin:0 0 20px; padding:0 32px; }
   .sub:empty { display:none; }
   button { font:inherit; cursor:pointer; }
-  .lead { margin:28px 32px 0; max-width:720px; font-size:19px; line-height:1.55; }
+  .lead { margin:16px 32px 0; padding-top:14px; border-top:1px solid var(--rule); max-width:720px; font-size:15px; line-height:1.6; }
   .lead p { margin:0 0 10px; }
-  .lead p.check { margin:16px 0 4px; font-size:14.5px; font-weight:600; }
-  .lead ul { margin:0; padding-left:18px; color:var(--muted); font-size:14.5px; }
+  .lead p.check { margin:12px 0 4px; font-size:13px; font-weight:600; }
+  .lead ul { margin:0; padding-left:18px; color:var(--muted); font-size:13px; }
   .lead li.strong { color:var(--ink); font-weight:600; }
-  figure { margin:44px 0 0; }
+  figure { margin:32px 0 0; }
   .paper { overflow-x:auto; }
   figure svg { display:block; width:100%; min-width:620px; height:auto; }
   .save { display:block; margin:2px 32px 0 auto; background:none; border:0; padding:4px 0; color:var(--muted); font-size:12.5px; text-decoration:underline; }
   .save:hover { color:var(--accent); }
-  details { margin:48px 32px 0; border-top:2px solid var(--ink); padding-top:12px; }
+  details { margin:36px 32px 0; border-top:1px solid var(--rule); padding-top:10px; }
   summary { cursor:pointer; }
   table { border-collapse:collapse; margin-top:10px; width:100%; }
   td, th { padding:7px 12px 7px 0; border-top:1px solid var(--rule); vertical-align:top; text-align:left; }
   th { color:var(--muted); font-weight:400; border-top:0; }
   details td:first-child { color:var(--muted); width:36%; }
   .list { margin:0 32px; overflow-x:auto; }
+  .list small { display:block; color:var(--muted); font-size:12px; }
   .note { color:var(--muted); font-size:13px; margin:28px 32px 0; }
   .search { margin:0 32px 8px; }
-  .search input { width:100%; max-width:420px; padding:10px 12px; font:inherit; color:var(--ink); background:none; border:1px solid var(--rule); border-radius:10px; }
+  .search input { width:100%; max-width:420px; padding:6px 10px; font:inherit; color:var(--ink); background:none; border:1px solid var(--rule); border-radius:4px; }
+  .list tr:hover td { background:var(--hover); }
+  .list small { font-family:"JetBrains Mono", Consolas, monospace; }
   .zoomer { display:none; }
   @media (max-width: 700px) {
     main { padding:10px 4px 48px; }
-    h1 { font-size:22px; padding:0 10px; }
+    h1 { font-size:18px; padding:0 10px; }
+    .sub { padding:0 10px; }
     nav, .lead, details, .note, .list, .search { margin-left:10px; margin-right:10px; }
     .lead { margin-top:14px; font-size:16px; }
     figure { margin-top:26px; }
@@ -54,34 +67,35 @@
     figure.zoom svg { min-width:960px; }         /* ... and zooms to full size, swiping sideways */
     .paper { -webkit-overflow-scrolling:touch; }
     figure .zoomer, figure .save { display:inline-block; margin:8px 0 0 10px; padding:10px 16px; font-size:14px; font-weight:600;
-      color:var(--ink); background:none; border:1px solid var(--ink); border-radius:10px; text-decoration:none; }
+      color:var(--ink); background:none; border:1px solid var(--rule); border-radius:4px; text-decoration:none; }
   }
 </style>
 </head>
 <body>
 <main>
-  <nav><a href="map" id="maplink">Risk map</a><a href="cost.html">All priced sites</a><button id="theme">Theme: auto</button></nav>
-  <h1 id="title">Loading</h1>
-  <p class="sub" id="subtitle"></p>
+  <nav><a href="/" id="sitelink">Back to site</a><a href="map" id="maplink">Risk map</a><a href="cost.html">All priced sites</a><button id="theme">Theme: auto</button></nav>
+  <h1 id="title">Loading the drawings&hellip;</h1>
+  <p class="sub" id="subtitle">This can take a few seconds.</p>
   <div id="out"></div>
 </main>
 <script>
 // drawing colours; WHITE is the paper colour, so it is dark in the dark theme
 const PALETTES = {
-  light: {INK: '#161616', MID: '#6b6b6b', PALE: '#b9b9b9', ACC: '#0066cc', ACCPALE: '#e6f0fb', WHITE: '#ffffff', CONCRETE: '#e4e4e4',
-          GRID: '#ececec', SCALEGRID: '#e6e6e6', THIN: '#b5b5b5', BACK: '#d9d9d9', SIDE: '#c4c4c4', FLOOR: '#efefef', ARCH: '#e8e8e8', ASPHALT: '#161616'},
-  dark: {INK: '#f2f2f4', MID: '#a1a1a8', PALE: '#55555c', ACC: '#3d9bff', ACCPALE: '#172c47', WHITE: '#1d1d1f', CONCRETE: '#3b3b40',
-         GRID: '#2b2b2f', SCALEGRID: '#303035', THIN: '#56565d', BACK: '#3a3a3f', SIDE: '#48484e', FLOOR: '#2c2c30', ARCH: '#333338', ASPHALT: '#7d7d85'},
+  light: {INK: '#141414', MID: '#6b6b6b', PALE: '#b9b9b9', ACC: '#555555', ACCPALE: '#ececec', WHITE: '#ffffff', CONCRETE: '#e4e4e4',
+          GRID: '#ececec', SCALEGRID: '#e6e6e6', THIN: '#b5b5b5', BACK: '#d9d9d9', SIDE: '#c4c4c4', FLOOR: '#efefef', ARCH: '#e8e8e8', ASPHALT: '#141414'},
+  dark: {INK: '#f0f0f0', MID: '#a0a0a0', PALE: '#555555', ACC: '#bdbdbd', ACCPALE: '#2c2c2c', WHITE: '#1a1a1a', CONCRETE: '#3a3a3a',
+         GRID: '#282828', SCALEGRID: '#2c2c2c', THIN: '#565656', BACK: '#383838', SIDE: '#464646', FLOOR: '#2a2a2a', ARCH: '#323232', ASPHALT: '#808080'},
 };
 let INK, MID, PALE, ACC, ACCPALE, WHITE, CONCRETE, GRID, SCALEGRID, THIN, BACK, SIDE, FLOOR, ARCH, ASPHALT;
 const W = 960;
-const FONT = '-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif';
+const FONT = 'Archivo, Segoe UI, Helvetica, Arial, sans-serif';
 const NS = 'http://www.w3.org/2000/svg';
 const EFFECT_YEARS = 75;   // the lifetime used by 18
 
 let D;                     // the site being drawn
 let render;                // draws the loaded page again, used when the theme changes
 let PROVINCE;              // highway lines for the small Alberta map
+const SITES = new Map();   // segment id to its entry in the list of priced sites
 let floorLevel, roadTop, centres, structTop;
 
 // ---- drawing helpers ------------------------------------------------------------------------
@@ -150,6 +164,11 @@ function car(g, x, y, k, kv = k) {
   el(t, 'path', {d: 'M-1.1 -1.0 L-.7 -1.35 L0 -1.38 L0 -1.0 Z M.18 -1.0 L.18 -1.38 L.8 -1.33 L1.2 -1.0 Z', fill: ACCPALE, stroke: INK, 'stroke-width': .04});
   for (const cx of [-1.35, 1.35]) { el(t, 'circle', {cx, cy: -.33, r: .33, fill: INK}); el(t, 'circle', {cx, cy: -.33, r: .12, fill: WHITE}); }
 }
+// a site in words: its highway and maintenance area (the area is missing from files written with --shortlist by older code)
+const roadName = (hwy, segment) => {
+  const area = SITES.get(segment)?.area;
+  return `Highway ${hwy}${area ? ` · Area ${area}` : ''}`;
+};
 const money = v => '$' + (v / 1e6).toFixed(1) + 'M';
 const whole = v => Math.round(v).toLocaleString('en-CA');
 const m1 = v => v.toFixed(1) + ' m';
@@ -442,7 +461,7 @@ function titleBlock(g, y, title, scale, number) {
     small(g, cells[i][0] + 8, y + 37, value, {'text-anchor': 'start', 'font-size': bold ? 13.5 : 12.5, 'font-weight': bold ? 700 : 400});
   };
   put(0, 'DRAWING', title, true);
-  put(1, 'LOCATION', `Hwy ${D.hwy}, segment ${D.segment}, sta ${chain(D.station)}`);
+  put(1, 'LOCATION', `Segment ${D.code}, sta ${chain(D.station)}`);
   put(2, 'SCALE', scale);
   put(3, 'No.  /  STATUS', `${number}, not for construction`);
 }
@@ -724,7 +743,10 @@ function summary() {
     const list = box.appendChild(document.createElement('ul'));
     for (const words of D.checks) {
       const item = list.appendChild(document.createElement('li'));
-      item.textContent = words;
+      // neighbouring sites are saved by id; show their segment codes
+      item.textContent = words.startsWith('It sits next to')
+        ? words.replace(/\(([\d, ]+)\)/, (all, ids) => `(${ids.split(', ').map(n => SITES.get(+n)?.code || n).join(', ')})`)
+        : words;
       if (words.startsWith('Not credible')) item.className = 'strong';
     }
   }
@@ -766,7 +788,7 @@ function drawSite(only) {
   structTop = under() ? roadTop : D.road + D.rise + D.cover;
   const across = under() ? D.deckWidth : D.span;
   centres = D.divided ? [-(D.median + across) / 2, (D.median + across) / 2] : [0];
-  heads(`Highway ${D.hwy}, segment ${D.segment}`, '');
+  heads(roadName(D.hwy, D.segment), `Segment ${D.code} (id ${D.segment})`);
   if (!only || only === 'summary') out().appendChild(summary());
   for (const [title, key, draw] of [['Location', 'location', location_], ['Front view', 'front', frontView], ['Cross-section', 'cross', crossSection], ['Elevation section', 'long', longSection]]) {
     if (only && only !== key) continue;
@@ -785,29 +807,30 @@ function drawSite(only) {
 function drawList() {
   const search = document.createElement('div'); search.className = 'search';
   const input = search.appendChild(document.createElement('input'));
-  input.type = 'search'; input.placeholder = 'Search by segment, code or highway';
+  input.type = 'search'; input.placeholder = 'Search a highway or segment, e.g. 2 or 2-10-000';
   input.setAttribute('aria-label', input.placeholder);
   const status = document.createElement('p'); status.className = 'note'; status.style.marginTop = '0';
   const box = document.createElement('div'); box.className = 'list';
   const shortlist = COST_INDEX.sites.filter(s => s.shortlist), LIMIT = 100;
   const show = () => {
-    const q = input.value.trim().toLowerCase();
+    const q = input.value.trim().toLowerCase().replace(/^(highway|hwy)\s*/, '');
     const found = !q ? (shortlist.length ? shortlist : COST_INDEX.sites)
       : COST_INDEX.sites.filter(s => String(s.segment) === q || s.code.toLowerCase().startsWith(q) || s.hwy.toLowerCase() === q);
     status.textContent = !q && shortlist.length
-      ? `The ${shortlist.length} shortlisted sites. Search to find any of the ${whole(COST_INDEX.sites.length)} priced segments.`
+      ? `The ${shortlist.length} shortlisted sites. Their ranks are among all ${whole(COST_INDEX.sites.length)} priced segments, so some numbers are skipped. Search to find any of them.`
       : `${whole(found.length)} found${found.length > LIMIT ? `, the first ${LIMIT} shown` : ''}.`;
     const t = document.createElement('table');
     const head = t.insertRow();
-    for (const h of ['Rank by value', 'Segment', 'Highway', 'Crossing', 'Cost', `Collisions prevented, ${EFFECT_YEARS} years`, 'Per $1M']) {
+    for (const h of ['Rank by value', 'Road', 'Crossing', 'Cost', `Collisions prevented, ${EFFECT_YEARS} years`, 'Per $1M']) {
       const th = document.createElement('th'); th.textContent = h; head.appendChild(th);
     }
     for (const s of found.slice(0, LIMIT)) {
       const row = t.insertRow();
       row.insertCell().textContent = whole(s.rank);
-      const a = document.createElement('a'); a.href = `cost.html?segment=${s.segment}`; a.textContent = `${s.segment} (${s.code})`;
-      row.insertCell().appendChild(a);
-      for (const v of [s.hwy, s.kind, money(s.cost), amount(s.prevented), amount(s.perMillion)]) row.insertCell().textContent = v;
+      const a = document.createElement('a'); a.href = `cost.html?segment=${s.segment}`; a.textContent = roadName(s.hwy, s.segment);
+      const cell = row.insertCell(), code = document.createElement('small');
+      code.textContent = `${s.code} (id ${s.segment})`; cell.append(a, code);
+      for (const v of [s.kind, money(s.cost), amount(s.prevented), amount(s.perMillion)]) row.insertCell().textContent = v;
     }
     box.textContent = ''; box.appendChild(t);
   };
@@ -823,6 +846,7 @@ const loadScript = src => new Promise((ok, fail) => {
 async function start() {
   const query = new URLSearchParams(location.search);
   await loadScript('cost_data/index.js');
+  for (const s of COST_INDEX.sites) SITES.set(s.segment, s);
   const wanted = query.get('segment');
   const site = COST_INDEX.sites.find(s => String(s.segment) === wanted);
   if (!site) {
@@ -878,6 +902,7 @@ systemDark.addEventListener('change', retheme);
 applyTheme();
 if (embedded) {
   document.getElementById('maplink').hidden = true;
+  document.getElementById('sitelink').hidden = true;
   document.getElementById('theme').hidden = true;
   addEventListener('message', e => {
     if (e.source !== window.parent || !['light', 'dark'].includes(e.data?.theme)) return;
