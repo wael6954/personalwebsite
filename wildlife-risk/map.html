@@ -560,7 +560,7 @@ const NB = 24;
 const RAMPS = { dark: ["#5b5f9e", "#8a61a8", "#bd649c", "#e46f7c", "#f6925f", "#fcbd5c", "#fdeca0"],
                 light: ["#d9a53c", "#dd8038", "#cf5a49", "#b23a64", "#8c2874", "#5f1d70", "#32135c"] };
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-let PAL = [], palKey = "", layoutSig = "", applyXOuter = () => {}, tainted = false, meshCam = "", MESHBOX = null, API3D = {}, riskOn = true, GAPBASE = 74, SCALEX = 0.66, FLEG = null, TD = { on: false, drape: "risk", h: "elev", ex: 2, rx: 52, rz: -24, dist: 1.7 };
+let PAL = [], palKey = "", layoutSig = "", applyXOuter = () => {}, tainted = false, meshCam = "", MESHBOX = null, MESHZ = null, API3D = {}, riskOn = true, GAPBASE = 74, SCALEX = 0.66, FLEG = null, TD = { on: false, drape: "risk", h: "elev", ex: 2, rx: 52, rz: -24, dist: 1.7 };
 const RAD = Math.PI / 180;
 const el = id => document.getElementById(id);
 const dark = () => { const t = document.documentElement.dataset.theme; return t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches); };
@@ -761,6 +761,8 @@ function drawTiles() {
 
 function render() {
   raf = 0;
+  // a chosen segment that has left the view is let go (select() draws again)
+  if (S.sel >= 0 && W > 0 && H > 0 && !vis(G, S.sel)) { select(-1, false); return; }
   if (palette()) legend();
   layoutLayers();
   const sat = S.bm === "sat", apart = X.on || X.k > 0;
@@ -897,14 +899,17 @@ el("zfit").onclick = () => { fit(); draw(); scheduleList(); };
   };
   xbtn.onclick = () => setX(!X.on);
   let od = null;
-  orbit.addEventListener("pointerdown", e => { od = [e.clientX, e.clientY]; orbit.setPointerCapture(e.pointerId); orbit.classList.add("drag"); });
+  let mv = 0;
+  orbit.addEventListener("pointerdown", e => { od = [e.clientX, e.clientY]; mv = 0; orbit.setPointerCapture(e.pointerId); orbit.classList.add("drag"); });
   orbit.addEventListener("pointermove", e => {
     if (!od) return;
+    mv += Math.abs(e.clientX - od[0]) + Math.abs(e.clientY - od[1]);
     X.rz += (e.clientX - od[0]) * 0.35; X.rx = Math.max(8, Math.min(82, X.rx - (e.clientY - od[1]) * 0.25));
     od = [e.clientX, e.clientY]; applyX();
   });
   const stop = () => { od = null; orbit.classList.remove("drag"); };
-  orbit.addEventListener("pointerup", stop); orbit.addEventListener("pointercancel", stop);
+  orbit.addEventListener("pointerup", e => { const was = od; stop(); if (was && mv < 6) pick3D(e, explodedProj); });
+  orbit.addEventListener("pointercancel", stop);
   orbit.addEventListener("wheel", e => { e.preventDefault(); X.spread = Math.max(0.15, Math.min(2.6, X.spread * Math.exp(-e.deltaY * 0.0012))); applyX(); }, { passive: false });
   addEventListener("keydown", e => { if (e.key === "Escape" && X.on) setX(false); });
 }
@@ -1049,6 +1054,7 @@ function buildMesh() {
   const sc = ex * Math.max(1, Math.min(6, wm / 80000)) / wm, zc = (p2 + p98) / 2, data = new Float32Array(nv * 8);
   const useE = TD.h !== "risk", useR = TD.h !== "elev", R = useR ? riskRaster(NX, NY, MESHBOX) : null, zp = new Float32Array(nv);
   for (let k = 0; k < nv; k++) zp[k] = (useE ? (hg[k] - zc) * sc : 0) + (useR ? R[k] * 0.1 * ex / 3 : 0);
+  MESHZ = { zp, NX, NY };
   const at = (i, j) => zp[Math.max(0, Math.min(NY, j)) * (NX + 1) + Math.max(0, Math.min(NX, i))], dxp = (u1 - u0) / NX, dyp = (v1 - v0) * asp / NY;
   for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
     const o = (j * (NX + 1) + i) * 8, nx = -(at(i + 1, j) - at(i - 1, j)) / (2 * dxp), ny = (at(i, j + 1) - at(i, j - 1)) / (2 * dyp), nl = Math.hypot(nx, ny, 1);
@@ -1104,10 +1110,12 @@ function glFrame() {
   dr.onchange = () => { TD.drape = dr.value; legend(); draw(); };
   const ex = el("tp-ex"); ex.oninput = () => { TD.ex = +ex.value; el("tp-exv").textContent = ex.value + "x"; buildMesh(); glDraw(); };
   let od = null;
-  GLC.addEventListener("pointerdown", e => { od = [e.clientX, e.clientY]; GLC.setPointerCapture(e.pointerId); GLC.classList.add("drag"); });
-  GLC.addEventListener("pointermove", e => { if (!od) return; TD.rz += (e.clientX - od[0]) * 0.35; TD.rx = Math.max(0, Math.min(80, TD.rx + (e.clientY - od[1]) * 0.25)); od = [e.clientX, e.clientY]; glDraw(); });
+  let mv = 0;
+  GLC.addEventListener("pointerdown", e => { od = [e.clientX, e.clientY]; mv = 0; GLC.setPointerCapture(e.pointerId); GLC.classList.add("drag"); });
+  GLC.addEventListener("pointermove", e => { if (!od) return; mv += Math.abs(e.clientX - od[0]) + Math.abs(e.clientY - od[1]); TD.rz += (e.clientX - od[0]) * 0.35; TD.rx = Math.max(0, Math.min(80, TD.rx + (e.clientY - od[1]) * 0.25)); od = [e.clientX, e.clientY]; glDraw(); });
   const stop = () => { od = null; GLC.classList.remove("drag"); };
-  GLC.addEventListener("pointerup", stop); GLC.addEventListener("pointercancel", stop);
+  GLC.addEventListener("pointerup", e => { const was = od; stop(); if (was && mv < 6) pick3D(e, terrainProj); });
+  GLC.addEventListener("pointercancel", stop);
   let outAcc = 0;
   GLC.addEventListener("wheel", e => {
     e.preventDefault();
@@ -1121,6 +1129,54 @@ function glFrame() {
 }
 
 // ---- picking ------------------------------------------------------------------------------------------
+// the same search as nearest(), but through a projection P(mapX, mapY) -> [screenX, screenY] | null, for the 3D views
+function nearestProj(px, py, tol, P) {
+  let best = -1, bd = tol * tol;
+  for (let i = 0; i < G.n; i++) {
+    if (!pass[i] || !vis(G, i)) continue;
+    const a = G.O[i], b = G.O[i + 1];
+    let p0 = P(sx(G.X[a]), sy(G.Y[a]));
+    for (let j = a; j < b - 1; j++) {
+      const p1 = P(sx(G.X[j + 1]), sy(G.Y[j + 1]));
+      if (p0 && p1) {
+        const dx = p1[0] - p0[0], dy = p1[1] - p0[1], L = dx * dx + dy * dy;
+        let t = L ? ((px - p0[0]) * dx + (py - p0[1]) * dy) / L : 0; t = Math.max(0, Math.min(1, t));
+        const ex = p0[0] + t * dx - px, ey = p0[1] + t * dy - py, d = ex * ex + ey * ey;
+        if (d < bd) { bd = d; best = i; }
+      }
+      p0 = p1;
+    }
+  }
+  return best;
+}
+// where a map pixel lands on screen when the layers are pulled apart: the risk layer's tilt, turn, scale and height, then the perspective
+function explodedProj() {
+  const k = X.k, a = X.rx * k * RAD, c = X.rz * k * RAD, s = 1 - (1 - SCALEX) * k;
+  const m = getComputedStyle(LC.risk).transform, d = m && m !== "none" ? (+m.slice(m.indexOf("(") + 1, -1).split(",")[14] || 0) : 0;
+  const ca = Math.cos(a), sa = Math.sin(a), cc = Math.cos(c), sc = Math.sin(c), PER = 1700;
+  return (mx, my) => {
+    const x = s * (mx - W / 2), y = s * (my - H / 2), x2 = x * cc - y * sc, y2 = x * sc + y * cc, y3 = y2 * ca - d * sa, z3 = y2 * sa + d * ca, f = PER / (PER - z3);
+    return [W / 2 + x2 * f, H / 2 + y3 * f];
+  };
+}
+// the same for the terrain view: the mesh height under the pixel, through the view matrix
+function terrainProj() {
+  const M = glMVP(), Z = MESHZ, B = MESHBOX, asp = H / W;
+  if (!Z || !B) return () => null;
+  return (mx, my) => {
+    const u = mx / W, v = my / H;
+    if (u < B.u0 || u > B.u1 || v < B.v0 || v > B.v1) return null;
+    const ci = Math.round((u - B.u0) / (B.u1 - B.u0) * Z.NX), cj = Math.round((v - B.v0) / (B.v1 - B.v0) * Z.NY);
+    const x = u - 0.5, y = (0.5 - v) * asp, z = Z.zp[cj * (Z.NX + 1) + ci];
+    const w = M[3] * x + M[7] * y + M[11] * z + M[15]; if (w <= 0) return null;
+    return [((M[0] * x + M[4] * y + M[8] * z + M[12]) / w * 0.5 + 0.5) * W, (0.5 - (M[1] * x + M[5] * y + M[9] * z + M[13]) / w * 0.5) * H];
+  };
+}
+// a click (not a drag) on the exploded stack or the terrain view picks a segment like the flat map does
+function pick3D(e, P) {
+  const r = cv.getBoundingClientRect(), i = nearestProj(e.clientX - r.left, e.clientY - r.top, 14, P());
+  if (S.pick) { if (i >= 0) pickArea(i); } else choose(i, false);
+}
 function nearest(px, py, tol) {
   let best = -1, bd = tol * tol;
   for (let i = 0; i < G.n; i++) {
