@@ -366,7 +366,16 @@ tr.cur td, tr.cur:hover td { background: var(--on); font-weight: 600; }
 #gl.drag { cursor: grabbing; }
 .mapbox.terrain #gl { display: block; } .mapbox.terrain #stack, .mapbox.terrain canvas#map { visibility: hidden; pointer-events: none; } .mapbox.terrain #orbit { display: none !important; }
 .panel3 { position: absolute; left: 52px; top: 12px; width: 232px; padding: 9px 10px 10px; display: none; background: var(--work); border: 1px solid var(--line); border-radius: 4px; z-index: 5; font-size: 12px; }
-.panel3 h3 { margin-bottom: 6px; font-size: 12px; }
+.panel3 h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-size: 12px; }
+/* the minimise square: a bar, or a cross when the card is folded away */
+.panel3 .pmin { position: relative; flex: none; width: 22px; height: 22px; padding: 0; margin: -3px -3px -3px 0; background: var(--bg); border: 1px solid var(--line); border-radius: 3px; cursor: pointer; }
+.panel3 .pmin::before, .panel3 .pmin::after { content: ""; position: absolute; left: 50%; top: 50%; background: var(--ink2); transform: translate(-50%, -50%); }
+.panel3 .pmin::before { width: 10px; height: 1.5px; } .panel3 .pmin::after { width: 1.5px; height: 10px; display: none; }
+.panel3 .pmin:hover { border-color: var(--control); }
+.panel3.min { width: auto; padding-bottom: 6px; } .panel3.min h3 { margin-bottom: 0; }
+.panel3.min > :not(h3) { display: none !important; }
+.panel3.min .pmin::after { display: block; }
+@media (pointer: coarse) { .panel3 .pmin { width: 30px; height: 30px; margin: -6px -6px -6px 0; } }
 .mapbox.exploded #lp, .mapbox.terrain #tp { display: block; }
 .panel3 .row { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 2px 6px; align-items: center; margin-top: 5px; }
 .panel3 .row select { grid-column: 2; width: 100%; height: 24px; font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 3px; }
@@ -421,8 +430,8 @@ tr.cur td, tr.cur:hover td { background: var(--on); font-weight: 600; }
     <canvas id="map" aria-label="Map of scored highway segments"></canvas>
     <canvas id="gl" aria-label="Map draped over 3D terrain"></canvas>
     <div id="orbit"></div>
-    <aside class="panel3" id="lp"><h3>Layers</h3><div class="row"><input type="checkbox" id="lp-risk" checked aria-label="Risk by segment"><label for="lp-risk">Risk by segment</label></div><div id="lp-rows"></div></aside>
-    <aside class="panel3" id="tp"><h3>3D elevation</h3>
+    <aside class="panel3" id="lp"><h3><span>Layers</span><button type="button" class="pmin" aria-label="Minimise the layers card" aria-expanded="true"></button></h3><div class="row"><input type="checkbox" id="lp-risk" checked aria-label="Risk by segment"><label for="lp-risk">Risk by segment</label></div><div id="lp-rows"></div></aside>
+    <aside class="panel3" id="tp"><h3><span>3D elevation</span><button type="button" class="pmin" aria-label="Minimise the 3D elevation card" aria-expanded="true"></button></h3>
       <label class="f">Layer (colour and height)<select id="tp-drape"></select></label>
       <label class="f">Height shows<select id="tp-h"><option value="elev">Elevation</option><option value="risk">Selected layer only</option></select></label>
       <label class="f" id="tp-exl">Vertical exaggeration <span id="tp-exv">2x</span><input id="tp-ex" type="range" min="1" max="4" step="0.5" value="2"></label>
@@ -899,16 +908,24 @@ el("zfit").onclick = () => { fit(); draw(); scheduleList(); };
   };
   xbtn.onclick = () => setX(!X.on);
   let od = null;
-  let mv = 0;
-  orbit.addEventListener("pointerdown", e => { od = [e.clientX, e.clientY]; mv = 0; orbit.setPointerCapture(e.pointerId); orbit.classList.add("drag"); });
-  orbit.addEventListener("pointermove", e => {
-    if (!od) return;
-    mv += Math.abs(e.clientX - od[0]) + Math.abs(e.clientY - od[1]);
-    X.rz += (e.clientX - od[0]) * 0.35; X.rx = Math.max(8, Math.min(82, X.rx - (e.clientY - od[1]) * 0.25));
-    od = [e.clientX, e.clientY]; applyX();
+  // one finger turns the stack, two fingers pinch it apart or together, a tap picks a segment
+  const pt = new Map(); let mv = 0, pd = 0;
+  orbit.addEventListener("pointerdown", e => {
+    pt.set(e.pointerId, [e.clientX, e.clientY]); orbit.setPointerCapture(e.pointerId); orbit.classList.add("drag");
+    if (pt.size === 1) mv = 0; else { mv = 99; pd = 0; }
   });
-  const stop = () => { od = null; orbit.classList.remove("drag"); };
-  orbit.addEventListener("pointerup", e => { const was = od; stop(); if (was && mv < 6) pick3D(e, explodedProj); });
+  orbit.addEventListener("pointermove", e => {
+    const q = pt.get(e.pointerId); if (!q) return;
+    pt.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pt.size >= 2) {
+      const [a, b] = [...pt.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pd) { X.spread = Math.max(0.15, Math.min(2.6, X.spread * d / pd)); applyX(); } pd = d; mv = 99; return;
+    }
+    mv += Math.abs(e.clientX - q[0]) + Math.abs(e.clientY - q[1]);
+    X.rz += (e.clientX - q[0]) * 0.35; X.rx = Math.max(8, Math.min(82, X.rx - (e.clientY - q[1]) * 0.25)); applyX();
+  });
+  const stop = e => { pt.delete(e.pointerId); pd = 0; if (!pt.size) orbit.classList.remove("drag"); };
+  orbit.addEventListener("pointerup", e => { const tap = pt.size === 1 && pt.has(e.pointerId) && mv < 6; stop(e); if (tap) pick3D(e, explodedProj); });
   orbit.addEventListener("pointercancel", stop);
   orbit.addEventListener("wheel", e => { e.preventDefault(); X.spread = Math.max(0.15, Math.min(2.6, X.spread * Math.exp(-e.deltaY * 0.0012))); applyX(); }, { passive: false });
   addEventListener("keydown", e => { if (e.key === "Escape" && X.on) setX(false); });
@@ -1110,11 +1127,24 @@ function glFrame() {
   dr.onchange = () => { TD.drape = dr.value; legend(); draw(); };
   const ex = el("tp-ex"); ex.oninput = () => { TD.ex = +ex.value; el("tp-exv").textContent = ex.value + "x"; buildMesh(); glDraw(); };
   let od = null;
-  let mv = 0;
-  GLC.addEventListener("pointerdown", e => { od = [e.clientX, e.clientY]; mv = 0; GLC.setPointerCapture(e.pointerId); GLC.classList.add("drag"); });
-  GLC.addEventListener("pointermove", e => { if (!od) return; mv += Math.abs(e.clientX - od[0]) + Math.abs(e.clientY - od[1]); TD.rz += (e.clientX - od[0]) * 0.35; TD.rx = Math.max(0, Math.min(80, TD.rx + (e.clientY - od[1]) * 0.25)); od = [e.clientX, e.clientY]; glDraw(); });
-  const stop = () => { od = null; GLC.classList.remove("drag"); };
-  GLC.addEventListener("pointerup", e => { const was = od; stop(); if (was && mv < 6) pick3D(e, terrainProj); });
+  // one finger turns the terrain, two fingers pinch to zoom, a tap picks a segment
+  const pt = new Map(); let mv = 0, pd = 0;
+  GLC.addEventListener("pointerdown", e => {
+    pt.set(e.pointerId, [e.clientX, e.clientY]); GLC.setPointerCapture(e.pointerId); GLC.classList.add("drag");
+    if (pt.size === 1) mv = 0; else { mv = 99; pd = 0; }
+  });
+  GLC.addEventListener("pointermove", e => {
+    const q = pt.get(e.pointerId); if (!q) return;
+    pt.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pt.size >= 2) {
+      const [a, b] = [...pt.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pd) { TD.dist = Math.max(0.4, Math.min(3, TD.dist * pd / d)); glDraw(); } pd = d; mv = 99; return;
+    }
+    mv += Math.abs(e.clientX - q[0]) + Math.abs(e.clientY - q[1]);
+    TD.rz += (e.clientX - q[0]) * 0.35; TD.rx = Math.max(0, Math.min(80, TD.rx + (e.clientY - q[1]) * 0.25)); glDraw();
+  });
+  const stop = e => { pt.delete(e.pointerId); pd = 0; if (!pt.size) GLC.classList.remove("drag"); };
+  GLC.addEventListener("pointerup", e => { const tap = pt.size === 1 && pt.has(e.pointerId) && mv < 6; stop(e); if (tap) pick3D(e, terrainProj); });
   GLC.addEventListener("pointercancel", stop);
   let outAcc = 0;
   GLC.addEventListener("wheel", e => {
@@ -1128,6 +1158,13 @@ function glFrame() {
   }, { passive: false });
 }
 
+// ---- the Layers and 3D elevation cards fold down to their title bar; they start folded on a small screen ----
+for (const pn of document.querySelectorAll(".panel3")) {
+  const b = pn.querySelector(".pmin"), name = pn.querySelector("h3 span").textContent.toLowerCase();
+  const fold = on => { pn.classList.toggle("min", on); b.setAttribute("aria-expanded", on ? "false" : "true"); b.setAttribute("aria-label", (on ? "Show the " : "Minimise the ") + name + " card"); b.title = on ? "Show" : "Minimise"; };
+  b.onclick = () => fold(!pn.classList.contains("min"));
+  if (matchMedia("(max-width: 759px), (max-height: 560px)").matches) fold(true);
+}
 // ---- picking ------------------------------------------------------------------------------------------
 // the same search as nearest(), but through a projection P(mapX, mapY) -> [screenX, screenY] | null, for the 3D views
 function nearestProj(px, py, tol, P) {
