@@ -15,6 +15,9 @@ Everything is flat-color low-poly geometry with the color baked into the GLB mat
 | `projects-data.js` | The ten projects (title, year, area, tags, write-up, links) and what each poster draws. One source for the poster street. |
 | `shelter-row.js` | The Shelter Row: the poster street that opens from the Projects sign. Poster cases, camera poses, caption card, input, and the clearing of anything that blocks the view. |
 | `posters.js` | Draws each poster on a canvas: the title, the year and a drawing of the project's data or idea. |
+| `landmarks.js` | Small working objects around the ring that stand for projects. The numbers they show are measured inside the scene, not project data. Click one and the Shelter Row opens on that project. |
+| `videos/` | The three project films (`alberta-risk-map-launch.mp4`, `shifted-launch-film.mp4` with its `.jpg` poster, `tastescape-film.mp4`), played in the poster caption card, the Projects panel and `simple.html`. |
+| `summit-racer/` | Summit Racer, a small racing game. A prebuilt bundle (`index.html`, `assets/` with the JS, CSS, seven mp3 tracks and `island.bin`) plus `logo.svg` and `icon.svg` (the tab icon). It carries a noindex tag, is not in the sitemap, and has its own "Back to site" button. |
 | `taste/` | The interactive app for the Restaurant Taste Model project (a copy of `app/index.html` from the `taste-test` repo, with a button back to this site). |
 | `wildlife-risk/` | The interactive risk map, the pipeline diagram and the cost drawing page (`cost.html`, with its data in `cost_data/`, about 53 MB) for the Alberta wildlife crossing project. The three pages carry a noindex tag and are not in the sitemap. |
 | `world.glb` | The town. Ring road and tram track, buildings facing a central park with a pond, a walled fountain, four labeled section signs, trees, streetlamps, ducks, townsfolk, a dock, and a small fleet of sailboats out on the sea. |
@@ -33,6 +36,8 @@ You land in a slow auto-orbit with the name floating overhead. From here you can
 
 The first scroll wakes the streetcar and hands you off to a damped, section-by-section tour. Each of the four signs (About, Projects, Experience, Résumé) is a stop. The camera eases to face the sign, its content panel fades in, and the panel scrolls on its own. You only move to the next stop once you've scrolled past the end of the current panel, so nothing jumps while you're reading. The final beat is a high overview of the whole island for Contact, with the name back in the sky. Scroll to the top and the orbit resumes.
 
+Under the name, the tagline board ("Civil Engineering / Transportation · Analytics") hangs from a hinge. Click it and it swings like a real hinged plate: a hit low on the board swings it harder than one near the hinge, and a second hit adds to or fights the swing. With reduced motion on it only makes the sound, it does nothing while the poster row is open, and it is not shown on phones.
+
 Each sign has a floating "i" that opens its panel. On the Projects sign it opens the Shelter Row instead (see below).
 
 Drive it with the wheel or trackpad, a touch drag on mobile, the arrow keys, Page Up and Page Down, or Space. The nav dots on the right jump straight to any section. A reduced-motion and mobile fallback tightens the damping and keeps the dots.
@@ -45,6 +50,8 @@ Each poster shows only the project's title, its year and a drawing of its data o
 
 While the row is open, the park trees along the arc, the falling leaves, and any building, lamp, streetcar or bird that crosses the camera's view are hidden, then restored exactly on close. The world's click toys (tree, fountain, bell, streetcar) are switched off so a click only ever means the poster.
 
+Three projects (the Alberta wildlife crossing work, ShiftED and the Restaurant Taste Model) also carry a film. It is a plain `<video controls preload="metadata">` set by a `video: { src, poster?, label }` field in `projects-data.js`, shown on the caption card (hidden while the phone card is collapsed), in the Projects panel and in `simple.html`. Keep films small (about 15 MB each, H.264 video with AAC audio, faststart so they begin playing before they finish loading). GitHub rejects files over 100 MB.
+
 The old text panel in `index.html` is still there as a fallback if the row has not loaded, and `simple.html` lists every project in plain HTML.
 
 ## The small stuff
@@ -56,6 +63,8 @@ The town is alive. Chimneys puff smoke, leaves drift through the park, ducks pad
 Most of it is clickable. Tap the streetcar for a bell and a little hop, tap a tree for a squash-and-bounce, tap the fountain for a splash, or tap the church to ring the bell and scatter the birds. All the sound is synthesized in the browser with WebAudio, and a mute button in the corner remembers your choice.
 
 There's a day/night toggle too. Flip it and the sky turns to dusk, stars and a moon fade in, the streetlamps and windows glow warm, and the fountain lights up. It also remembers your preference between visits.
+
+Two sewn patches sit in the corners of the 3D page. The round one at the top left is a sun, a green peak and a palm over the words "Summit Racer", and it opens the game in `summit-racer/`. The navy rectangular one asks "Are you a University of Toronto student?" and opens a shared Google Drive folder in a new tab. It sits above the "Simple version" link and shows only on the landing view. Both are hidden while the poster row is open. The University of Toronto patch is text only, with no university crest or logo.
 
 The Résumé section has a "View résumé" button that opens the PDF in an in-page viewer, with a download button next to it.
 
@@ -84,7 +93,7 @@ class H(http.server.SimpleHTTPRequestHandler):
 http.server.ThreadingHTTPServer(("127.0.0.1", 8000), H).serve_forever()
 ```
 
-One caching note. The GLBs cache-bust with `?v=Date.now()`, but the scripts are pinned with version queries: `main.js` and `projects-data.js` in `index.html`, `shelter-row.js` in `main.js`, and `posters.js` in `shelter-row.js`. If you edit one, bump its number or hard-reload so the browser fetches the new file instead of a cached copy.
+One caching note. The GLBs cache-bust with `?v=Date.now()`, but the scripts are pinned with version queries: `main.js` and `projects-data.js` in `index.html`, `shelter-row.js` and `landmarks.js` in `main.js`, and `posters.js` in `shelter-row.js`. The Summit Racer CSS and bundle are pinned the same way in `summit-racer/index.html`. If you edit one, bump its number or hard-reload so the browser fetches the new file instead of a cached copy.
 
 ## Editing content and tuning the tour
 
@@ -94,7 +103,7 @@ Fonts are Montserrat for headings and labels, and Proxima Nova for body with Mon
 
 ## Built with
 
-Plain three.js (r0.160) loaded from the local `vendor/` folder through an import map, GLTFLoader and DRACOLoader for the Draco-compressed GLBs, and WebAudio for the sound. No bundler, no framework. The geometry is all original work made in Blender, so nothing here needs attribution.
+Plain three.js (r0.160) loaded from the local `vendor/` folder through an import map, GLTFLoader and DRACOLoader for the Draco-compressed GLBs, and WebAudio for the sound. No bundler, no framework. The geometry of the town is all original work made in Blender, so nothing in the town needs attribution. Summit Racer is separate: it uses a fan-made Sketchfab model of Wuhu Island (Wii Sports Resort) and credits it in its own in-game credits.
 
 ## Deploying
 

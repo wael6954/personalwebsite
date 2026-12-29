@@ -114,6 +114,11 @@
       box-shadow: 0 8px 24px rgba(0,0,0,.35), 0 0 0 6px rgba(255,255,255,.45); }
     #info-btn.gone { opacity: 0; pointer-events: none; animation: none; }
 
+    /* landmark hover label */
+    #mark-tip { position: fixed; z-index: 13; pointer-events: none; background: var(--ink); color: #f6efe0; padding: 8px 12px; border-left: 4px solid #c8402f; border-radius: 2px; font: 500 13px/1.35 'Montserrat', -apple-system, sans-serif; }
+    #mark-tip[hidden] { display: none; }
+    #mark-tip b { display: block; font-weight: 700; font-size: 14px; }
+
     /* MUTE + DAY/NIGHT toggles + simple-version link */
     #mute-btn { position: fixed; bottom: 20px; right: 22px; z-index: 12; width: 42px; height: 42px;
       border-radius: 50%; border: none; background: #fff; cursor: pointer; font-size: 16px;
@@ -133,6 +138,18 @@
       box-shadow: 0 4px 14px rgba(0,0,0,.16); transition: transform .15s ease; }
     #simple-link::before { content: '\2261'; font-size: 17px; line-height: 1; }
     #simple-link:hover { transform: translateY(-2px); }
+
+    /* U OF T patch: a sewn rectangular badge above the Simple version link. Wordmark text only. */
+    #uoft { position: fixed; bottom: 76px; left: 22px; z-index: 7;   /* under the opened cards (panels 8, poster card 9) */ width: 178px; height: 74px;
+      display: block; line-height: 0; transform: rotate(2.5deg);
+      filter: drop-shadow(1px 1px 0 #0a1a3a) drop-shadow(2px 2px 0 #0a1a3a) drop-shadow(4px 7px 5px rgba(20,26,51,.4));
+      opacity: 0; visibility: hidden; pointer-events: none;
+      transition: transform .3s cubic-bezier(.3,1.5,.5,1), opacity .4s ease, visibility 0s linear .4s; }
+    #uoft.show { opacity: 1; visibility: visible; pointer-events: auto;
+      transition: transform .3s cubic-bezier(.3,1.5,.5,1), opacity .4s ease, visibility 0s; }
+    #uoft svg { width: 100%; height: 100%; display: block; }
+    #uoft:hover { transform: rotate(-1deg) scale(1.06); }
+    #uoft:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
 
     /* Keyboard focus: a clear ring that reads against any part of the 3D
        scene, plus a skip link so keyboard/screen-reader users can bail
@@ -290,8 +307,8 @@
     }
     /* SHELTER ROW caption card: a plain printed notice, paper and ink, no chrome. */
     /* While the poster street is open, the page's own controls step aside (they return on close). */
-    body.row-open #nav, body.row-open #day-btn, body.row-open #mute-btn, body.row-open #simple-link,
-    body.row-open #aerial-btn, body.row-open #hint { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+    body.row-open #nav, body.row-open #day-btn, body.row-open #mute-btn, body.row-open #simple-link, body.row-open #uoft,
+    body.row-open #aerial-btn, body.row-open #hint, body.row-open #egg { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
     #nav, #day-btn, #mute-btn, #simple-link { transition: opacity .3s ease, visibility .3s ease, transform .15s ease; }
     #row-hud .rh-more { display: none; }
     #row-hud { position: fixed; inset: 0; z-index: 9; pointer-events: none; }
@@ -318,6 +335,9 @@
       font-family: 'Montserrat', sans-serif; font-weight: 600; font-size: 13px; color: var(--ink); }
     #row-hud .rh-back { margin-bottom: 14px; text-decoration: underline; text-underline-offset: 3px; }
     #row-hud .rh-links { margin: 4px 0 6px; }
+    #row-hud .rh-video { display: block; width: 100%; margin: 8px 0 6px; background: #000; border: 2px solid var(--ink); }
+    #row-hud .rh-card.rh-collapsed .rh-video { display: none; }
+    .item video.pv { display: block; width: 100%; max-width: 560px; margin: 10px 0 8px; background: #000; border: 2px solid var(--ink); }
     #row-hud .rh-links a { display: inline-block; margin: 0 18px 6px 0; color: var(--ink); font-family: 'Montserrat', sans-serif;
       font-weight: 600; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
     #row-hud .rh-step { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; padding-top: 12px;
@@ -383,42 +403,30 @@
     }
     @keyframes nudge { 0%,100%{ transform: translateX(0);} 50%{ transform: translateX(-5px);} }
 
-    /* KING STREET RUNNER: the nudge that makes the hidden minigame findable
-       (the Konami code also opens it), plus the shell the game mounts into.
-       The nudge is a real button so it works on a phone, where there is no
-       keyboard to type the code on. */
-    #egg { position: fixed; bottom: 70px; left: 50%; z-index: 9;
-      transform: translateX(-50%) translateY(6px);
-      display: flex; align-items: center; gap: 8px; cursor: pointer; border: none;
-      background: #fff; border-radius: 999px; padding: 7px 14px; color: var(--ink);
-      box-shadow: 0 4px 14px rgba(0,0,0,.16);
-      font-family: 'Proxima Nova','Montserrat', sans-serif; font-size: 10.5px; font-weight: 600;
-      letter-spacing: .09em; text-transform: uppercase;
-      opacity: 0; pointer-events: none;
-      transition: opacity .5s ease, transform .3s ease, box-shadow .2s ease; }
-    #egg.show { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0); }
-    #egg.show:hover { transform: translateX(-50%) translateY(-2px);
-      box-shadow: 0 8px 20px rgba(0,0,0,.24); }
-    #egg .label { white-space: nowrap; }
-    #egg .tram { font-size: 13px; }
-
-    #game-overlay { position: fixed; inset: 0; z-index: 80; }
-    /* while the game owns the screen, every piece of site chrome steps aside */
-    body.game-on #nav, body.game-on #aerial-btn, body.game-on #info-btn,
-    body.game-on #day-btn, body.game-on #mute-btn, body.game-on #simple-link,
-    body.game-on #hint, body.game-on #contact3d, body.game-on #hero2d,
-    body.game-on #contact2d, body.game-on #panels, body.game-on #egg { display: none !important; }
+    /* SUMMIT RACER: a raised, sewn-on embroidered patch, top left. The SVG carries the puffy
+       thread relief; the stacked shadows below are its thickness off the page. */
+    #egg { position: fixed; top: 20px; left: 20px; z-index: 12; width: 106px; height: 119px;
+      display: block; line-height: 0;
+      transform: perspective(380px) rotateX(10deg) rotateY(-14deg) rotate(-6deg);
+      filter: drop-shadow(1px 1px 0 #7d0f22) drop-shadow(2px 2px 0 #7d0f22) drop-shadow(3px 3px 0 #650b1b)
+              drop-shadow(6px 12px 6px rgba(20,26,51,.5)) drop-shadow(10px 20px 18px rgba(20,26,51,.3));
+      transition: transform .35s cubic-bezier(.3,1.5,.5,1); }
+    #egg svg { width: 100%; height: 100%; display: block; }
+    #egg:hover { transform: perspective(380px) rotateX(0deg) rotateY(0deg) rotate(2deg) scale(1.08); }
+    #egg:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
 
     @media (max-width: 720px) {
       #hero { padding: 26px 22px; }
-      #hint { top: 76px; bottom: auto; }
+      #hint { top: 118px; bottom: auto; }
       .panel { left: 12px; right: 12px; bottom: 14px; width: auto; max-height: 58vh; }
       /* the arrow glyphs are a hint at the desktop keyboard shortcut — on a
          phone, with no keyboard, they read as a swipe pattern to trace over
          the button instead, which isn't wired up and never fires. Hide them
          so touch is unambiguous: it's just a button, tap it. */
       #egg { bottom: 32px; }
-      #simple-link { top: 20px; bottom: auto; left: 12px; }
+      #simple-link { top: 68px; bottom: auto; left: auto; right: 16px; }   /* stacked under Aerial view so the left corner is the patch's */
+      #uoft { bottom: 14px; left: 12px; width: 150px; height: 62px; }
+      #egg { top: 10px; left: 10px; width: 76px; height: 85px; }
       #aerial-btn { top: 20px; right: 16px; }
       #nav { right: 6px; }
       #nav button .txt { display: none; }
@@ -441,15 +449,112 @@
   <button id="day-btn" aria-label="Switch to night">🌙</button>
   <button id="mute-btn" aria-label="Mute sound">🔊</button>
   <a id="simple-link" href="./simple">Simple version</a>
+  <a id="uoft" href="https://drive.google.com/drive/folders/1QOFegjNw5_r_MEzrhnN9CqbFhqBL3Uo8?usp=drive_link" target="_blank" rel="noopener noreferrer" aria-label="Are you a University of Toronto student? Open the shared folder (opens in a new tab)">
+    <svg viewBox="0 0 178 74" aria-hidden="true">
+      <rect x="1" y="1" width="176" height="72" rx="13" fill="#0b2a5b"/>
+      <rect x="2.5" y="2.5" width="173" height="69" rx="11.5" fill="none" stroke="#2f6fd1" stroke-width="3.2" stroke-dasharray="1.6 1.2"/>
+      <rect x="9" y="9" width="160" height="56" rx="7" fill="none" stroke="#f4efe2" stroke-width="1.2" stroke-dasharray="4 3"/>
+      <text x="89" y="25" text-anchor="middle" font-family="Montserrat, system-ui, sans-serif" font-weight="600" font-size="9.5" letter-spacing=".6" fill="#9fc3f4">ARE YOU A</text>
+      <text x="89" y="41" text-anchor="middle" font-family="Montserrat, system-ui, sans-serif" font-weight="800" font-size="12.4" fill="#f4efe2">University of Toronto</text>
+      <text x="89" y="57" text-anchor="middle" font-family="Montserrat, system-ui, sans-serif" font-weight="800" font-size="12" letter-spacing="1" fill="#ffc52e">STUDENT? →</text>
+    </svg>
+  </a>
 
   <nav id="nav"></nav>
 
   <div id="hint"><span class="h-mouse">Scroll to explore</span><span class="h-touch">Swipe to explore</span><span class="arrow"><span class="a-down">↓</span><span class="a-side">←</span></span></div>
 
-  <button id="egg" type="button" aria-label="Catch the streetcar: play Right of Way, a streetcar minigame">
-    <span class="tram" aria-hidden="true">🚋</span>
-    <span class="label">Game to pass the time</span>
-  </button>
+  <a id="egg" href="summit-racer/" aria-label="Play Summit Racer, a game to pass the time">
+    <svg viewBox="-3 -3 106 119" aria-hidden="true">
+      <defs>
+        <path id="patch-arc" d="M -10 50 A 60 60 0 0 0 110 50"/>
+        <clipPath id="patch-clip"><circle cx="50" cy="50" r="38"/></clipPath>
+        <linearGradient id="patch-sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ff7a3d"/><stop offset=".5" stop-color="#ffd23f"/><stop offset="1" stop-color="#8eeaf2"/>
+        </linearGradient>
+        <linearGradient id="patch-sea" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#14b8e8"/><stop offset="1" stop-color="#0a6fb8"/>
+        </linearGradient>
+        <linearGradient id="patch-shade" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/>
+        </linearGradient>
+        <radialGradient id="patch-vig" cx=".5" cy=".5" r=".5">
+          <stop offset=".72" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#1a0a2e" stop-opacity=".5"/>
+        </radialGradient>
+        <linearGradient id="patch-foot" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+        </linearGradient>
+        <pattern id="patch-twill" width="2.6" height="2.6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="1.2" height="2.6" fill="#000" opacity=".12"/>
+        </pattern>
+        <filter id="patch-puff" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+          <feColorMatrix in="SourceGraphic" type="luminanceToAlpha" result="lum"/>
+          <feGaussianBlur in="lum" stdDeviation="1.1" result="hgt"/>
+          <feSpecularLighting in="hgt" surfaceScale="3.2" specularConstant=".85" specularExponent="22" lighting-color="#fff" result="spec">
+            <feDistantLight azimuth="225" elevation="48"/>
+          </feSpecularLighting>
+          <feComposite in="spec" in2="SourceAlpha" operator="in" result="specIn"/>
+          <feGaussianBlur in="SourceAlpha" stdDeviation="1.8" result="edge"/>
+          <feDiffuseLighting in="edge" surfaceScale="5" diffuseConstant="1" lighting-color="#fff" result="diff">
+            <feDistantLight azimuth="225" elevation="55"/>
+          </feDiffuseLighting>
+          <feComposite in="SourceGraphic" in2="diff" operator="arithmetic" k1="1.05" k2="0" k3="0" k4="0" result="lit"/>
+          <feComposite in="lit" in2="specIn" operator="arithmetic" k1="0" k2="1" k3=".5" k4="0"/>
+        </filter>
+      </defs>
+      <g filter="url(#patch-puff)">
+        <!-- merrow border: a fat ring of thread -->
+        <circle cx="50" cy="50" r="48.5" fill="#d7263d"/>
+        <circle cx="50" cy="50" r="44.5" fill="none" stroke="#ff4d5e" stroke-width="7" stroke-dasharray="1.5 1.1"/>
+        <circle cx="50" cy="50" r="48.2" fill="none" stroke="#8f1226" stroke-width="1"/>
+        <circle cx="50" cy="50" r="40.5" fill="none" stroke="#8f1226" stroke-width="1.2"/>
+        <g clip-path="url(#patch-clip)">
+          <rect width="100" height="100" fill="url(#patch-sky)"/>
+          <circle cx="50" cy="40" r="20" fill="#ff5a36"/>
+          <circle cx="50" cy="40" r="20" fill="none" stroke="#ffe27a" stroke-width="2.2"/>
+          <path d="M16 31 q6 -7 13 -2 q5 -6 11 0 q-2 5 -9 4 q-6 3 -15 -2 Z" fill="#fff"/>
+          <path d="M70 22 q5 -5 10 -1 q4 -4 9 1 q-2 4 -8 3 q-5 2 -11 -3 Z" fill="#fff"/>
+          <!-- far hills -->
+          <path d="M0 64 L14 54 L26 60 L34 52 L40 66 L0 70 Z" fill="#12945a"/>
+          <path d="M100 62 L88 52 L78 58 L70 50 L62 66 L100 70 Z" fill="#12945a"/>
+          <!-- the mountain: lit left face, shaded right face -->
+          <path d="M20 72 L34 52 L41 44 L50 12 L52 42 L50 72 Z" fill="#35d57a"/>
+          <path d="M50 12 L58 36 L63 42 L68 50 L80 72 L50 72 L52 42 Z" fill="#0a7a43"/>
+          <path d="M20 72 L34 52 L38 56 L30 72 Z" fill="#22b866"/>
+          <path d="M41 44 L45 56 L38 72 L30 72 L38 56 Z" fill="#1fb863" opacity=".9"/>
+          <path d="M52 42 L56 56 L62 72 L50 72 Z" fill="#075f35"/>
+          <path d="M63 42 L66 56 L72 72 L80 72 L68 50 Z" fill="#0d9150"/>
+          <!-- rocky summit -->
+          <path d="M50 12 L45.5 27 L48.5 24.5 L50 31 L53 24 L56 29 L58 36 L52 42 L50 31 Z" fill="#fff3d6"/>
+          <path d="M50 12 L58 36 L56 29 L53 24 Z" fill="#d9c7a0"/>
+          <path d="M50 12 L45.5 27 L48.5 24.5 L50 31 L52 42" fill="none" stroke="#a88f5c" stroke-width=".8" stroke-linejoin="round"/>
+          <!-- ridges -->
+          <path d="M50 31 L50 72 M41 44 L44 60 M63 42 L60 58" stroke="#06502c" stroke-width=".9" fill="none" opacity=".7"/>
+          <path d="M50 12 L58 36 L63 42 L68 50 L80 72 L50 72 L52 42 Z" fill="url(#patch-shade)"/>
+          <!-- waterfall -->
+          <path d="M45 46 L45 70" stroke="#e8fbff" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M45 46 L45 70" stroke="#4fd0f5" stroke-width=".8" stroke-linecap="round"/>
+          <!-- beach and palms -->
+          <path d="M0 68 Q25 63 50 67 Q75 63 100 68 L100 76 L0 76 Z" fill="#ffe6a0"/>
+          <path d="M0 68 Q25 63 50 67 Q75 63 100 68 L100 76 L0 76 Z" fill="#ffe6a0"/>
+          <path d="M50 67 L92 70 L100 74 L56 75 Z" fill="#b8862e" opacity=".5"/>
+          <ellipse cx="29" cy="72.5" rx="6" ry="1.4" fill="#8a5a14" opacity=".5"/><ellipse cx="75" cy="71.5" rx="5" ry="1.2" fill="#8a5a14" opacity=".5"/><ellipse cx="82" cy="73.5" rx="6" ry="1.4" fill="#8a5a14" opacity=".5"/>
+          <path d="M0 71 Q25 66 50 70 Q75 66 100 71" fill="none" stroke="#e3b95a" stroke-width="1"/>
+          <g transform="translate(26 70) scale(0.9)"><path d="M0 0 Q1 -6 -1 -12" stroke="#7a4a1f" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M-1 -12 q-6 -1 -8 3 M-1 -12 q-2 -6 -8 -5 M-1 -12 q3 -6 9 -4 M-1 -12 q6 -1 8 4" stroke="#18c46a" stroke-width="2" fill="none" stroke-linecap="round"/></g><g transform="translate(72 69) scale(0.8)"><path d="M0 0 Q1 -6 -1 -12" stroke="#7a4a1f" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M-1 -12 q-6 -1 -8 3 M-1 -12 q-2 -6 -8 -5 M-1 -12 q3 -6 9 -4 M-1 -12 q6 -1 8 4" stroke="#18c46a" stroke-width="2" fill="none" stroke-linecap="round"/></g><g transform="translate(78 71) scale(1)"><path d="M0 0 Q1 -6 -1 -12" stroke="#7a4a1f" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M-1 -12 q-6 -1 -8 3 M-1 -12 q-2 -6 -8 -5 M-1 -12 q3 -6 9 -4 M-1 -12 q6 -1 8 4" stroke="#18c46a" stroke-width="2" fill="none" stroke-linecap="round"/></g>
+          <!-- sea -->
+          <rect y="75" width="100" height="30" fill="url(#patch-sea)"/>
+          <path d="M50 75 L96 75 L84 88 L52 82 Z" fill="#06365e" opacity=".3"/>
+          <rect y="75" width="100" height="4" fill="url(#patch-foot)"/>
+          <path d="M-4 82 q7 -5 14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 M-4 91 q7 -5 14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0" fill="none" stroke="#e8fbff" stroke-width="2.4" stroke-linecap="round"/>
+        </g>
+        <circle cx="50" cy="50" r="38" fill="url(#patch-vig)"/>
+        <circle cx="50" cy="50" r="38.8" fill="none" stroke="#5a0b1a" stroke-width="2" opacity=".55"/>
+        <circle cx="50" cy="50" r="38" fill="none" stroke="#fff6dc" stroke-width="1.4" stroke-dasharray="3 2.2"/>
+        <circle cx="50" cy="50" r="48.5" fill="url(#patch-twill)"/>
+      </g>
+      <text font-family="Montserrat, system-ui, sans-serif" font-weight="800" font-size="11.5" letter-spacing="1.6" text-anchor="middle" fill="#fff6dc" stroke="#14283c" stroke-width="3.2" stroke-linejoin="round" paint-order="stroke"><textPath href="#patch-arc" startOffset="50%">SUMMIT RACER</textPath></text>
+    </svg>
+  </a>
 
   <div id="panels">
 
@@ -514,11 +619,13 @@
           <h3>ShiftED, Dynamic Triage Monitoring</h3>
           <div class="meta">2026 · AI/ML · Healthcare · 🏆 Hackathon Winner</div>
           <p><strong>Winner of the Translational AIxBio Hackathon.</strong> An AI-powered patient-monitoring platform that learns individualized physiological baselines from wearables to detect early deterioration. Currently being developed as a <strong>startup</strong>.</p>
+          <video class="pv" controls preload="metadata" playsinline poster="./videos/shifted-launch-film.jpg" aria-label="ShiftED launch film"><source src="./videos/shifted-launch-film.mp4" type="video/mp4"></video>
         </div>
         <div class="item">
           <h3>Restaurant Taste Model</h3>
           <div class="meta">2026 · Proof of concept · Python · scikit-learn · NLP</div>
           <p>A proof of concept that predicts how two friends would rank Toronto restaurants from the way Yelp reviewers describe them. It embeds <strong>37,509 review sentences</strong>, groups them into 166 topics, and fits a ridge regression per person on 24 aspect features, then combines both predictions into group picks. Held-out accuracy is 0.26 and 0.38 (Spearman) against 0.17 and 0.20 for random guessing, confirmed with a permutation test. Built on two people's lists as a test of the approach, so the sample is small.</p>
+          <video class="pv" controls preload="metadata" playsinline aria-label="Tastescape film"><source src="./videos/tastescape-film.mp4" type="video/mp4"></video>
           <a class="read" href="./taste/">Open the interactive app ↗</a>
           <a class="read" href="https://github.com/wael6954/taste-test" target="_blank" rel="noopener">View the code ↗</a>
         </div>
@@ -526,6 +633,7 @@
           <h3>Prioritizing Wildlife Crossing Sites on Alberta Highways</h3>
           <div class="meta">2026 · CME538 team project · Python · GeoPandas · Statistical Modelling</div>
           <p>Led the analysis and modelling for a team project that ranks <strong>29,868 km</strong> of Alberta highway by wildlife-vehicle collision risk, to show where crossing structures would prevent the most collisions. Built a reproducible 13-stage pipeline that cuts the network into <strong>15,000 segments</strong>, snaps <strong>52,000 carcass records</strong> onto them, and joins road, traffic, habitat, terrain and animal-abundance data. A negative binomial model scores every segment, validated on highways and years it never saw: the top 10% of segments capture <strong>48.5%</strong> of observed records, nearly five times random. Benchmarked against boosted trees, hurdle, LDA and logistic models, and checked for data leakage. Results feed an interactive risk map.</p>
+          <video class="pv" controls preload="metadata" playsinline aria-label="Launch film, narrated tour of the 3D risk map"><source src="./videos/alberta-risk-map-launch.mp4" type="video/mp4"></video>
           <a class="read" href="./wildlife-risk/map">Open the interactive risk map ↗</a>
           <a class="read" href="./wildlife-risk/pipeline">See the pipeline diagram ↗</a>
         </div>
@@ -678,7 +786,7 @@
     }
   }
   </script>
-  <script src="./projects-data.js?v=4"></script>
-  <script type="module" src="./main.js?v=48"></script>
+  <script src="./projects-data.js?v=5"></script>
+  <script type="module" src="./main.js?v=59"></script>
 </body>
 </html>

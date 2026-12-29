@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
-import { initShelterRow } from './shelter-row.js?v=11'
+import { initShelterRow } from './shelter-row.js?v=15'
+import { initLandmarks } from './landmarks.js?v=2'
 
 // ---------------------------------------------------------------------------
 // Wael Halabi, Transit World (scrollytelling portfolio)
@@ -34,7 +35,6 @@ const aerialBtn = document.getElementById('aerial-btn')
 const navEl = document.getElementById('nav')
 const panels = [...document.querySelectorAll('.panel')]
 const srAnnouncerEl = document.getElementById('sr-announcer')
-const eggEl = document.getElementById('egg')
 
 // ---------------------------------------------------------------------------
 // Sound: everything is synthesized with WebAudio (no audio files). A soft wind
@@ -136,10 +136,6 @@ const pdfFrame = document.getElementById('pdf-frame')
 const pdfClose = document.getElementById('pdf-close')
 const pdfOpen = () => !!pdfModal && !pdfModal.classList.contains('gone')
 
-// Right of Way takes over the whole screen when it is open, so every
-// world-navigation input below bails out while the game has focus.
-const gameOn = () => document.body.classList.contains('game-on')
-
 function openPdf() {
   if (pdfFrame && !pdfFrame.getAttribute('src')) pdfFrame.setAttribute('src', './Wael_Halabi_Resume.pdf')
   if (pdfModal) pdfModal.classList.remove('gone')
@@ -180,7 +176,20 @@ app.appendChild(renderer.domElement)
 // --- Scene + sky ---
 const scene = new THREE.Scene()
 scene.background = new THREE.Color(0xbfe3f2)
-scene.fog = new THREE.Fog(0xbfe3f2, 55, 160)
+scene.fog = new THREE.Fog(0xbfe3f2, 62, 165)
+// gradient sky: blue overhead easing to a warm haze at the horizon. The fog uses the horizon colour,
+// so the far sea and mountains dissolve into it instead of ending on a hard line.
+const skyU = { uTop: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uLow: { value: new THREE.Color() } }
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 20), new THREE.ShaderMaterial({
+  uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false,
+  vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform vec3 uTop, uMid, uLow; varying vec3 vD;
+    void main(){ float h = normalize(vD).y; vec3 c = mix(uLow, uMid, smoothstep(-0.05, 0.07, h)); c = mix(c, uTop, smoothstep(0.05, 0.5, h));
+      gl_FragColor = vec4(c, 1.0);
+      #include <colorspace_fragment>
+    }`,
+}))
+skyDome.renderOrder = -10; skyDome.frustumCulled = false; scene.add(skyDome)
 
 // --- Camera ---
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 500)
@@ -189,14 +198,15 @@ const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerH
 const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x6b7a5a, 0.85)
 scene.add(hemi)
 const sun = new THREE.DirectionalLight(0xfff0d6, 2.1)
-sun.position.set(28, 44, 18)
+sun.position.set(33, 38, 20)
 sun.castShadow = true
 sun.shadow.mapSize.set(isMobile ? 1024 : 1536, isMobile ? 1024 : 1536)
 const s = 46
 sun.shadow.camera.left = -s; sun.shadow.camera.right = s
 sun.shadow.camera.top = s; sun.shadow.camera.bottom = -s
 sun.shadow.camera.near = 1; sun.shadow.camera.far = 150
-sun.shadow.bias = -0.0004
+sun.shadow.bias = -0.0016   // was -0.0004, which striped the grass, roofs and walls (shadow acne)
+sun.shadow.normalBias = 0.03
 scene.add(sun)
 const ambient = new THREE.AmbientLight(0xffffff, 0.25)
 scene.add(ambient)
@@ -210,9 +220,10 @@ const dayBtn = document.getElementById('day-btn')
 let themeTarget = localStorage.getItem('tw-night') === '1' ? 1 : 0
 let theme = themeTarget
 const DAY_SKY = new THREE.Color(0xbfe3f2), NIGHT_SKY = new THREE.Color(0x141a33)
-const DAY_SUN = new THREE.Color(0xfff0d6), MOON_COL = new THREE.Color(0x8093c0)
+const DAY_HAZE = new THREE.Color(0xf1e6d8), NIGHT_HAZE = new THREE.Color(0x26305a), DAY_TOP = new THREE.Color(0x7fbfe6), NIGHT_TOP = new THREE.Color(0x0b1024)
+const DAY_SUN = new THREE.Color(0xffdfb0), MOON_COL = new THREE.Color(0x8093c0)
 const DAY_HEMI_SKY = new THREE.Color(0xcfe8ff), NIGHT_HEMI_SKY = new THREE.Color(0x2a3560)
-const DAY_HEMI_GND = new THREE.Color(0x6b7a5a), NIGHT_HEMI_GND = new THREE.Color(0x20242f)
+const DAY_HEMI_GND = new THREE.Color(0x857a5c), NIGHT_HEMI_GND = new THREE.Color(0x20242f)
 const WINDOW_GLOW = new THREE.Color(0xffcb6e), LAMP_GLOW = new THREE.Color(0xffe0a0)
 const windowMats = new Set(), lampMats = new Set(), boardMats = new Set()
 const lampLights = [], _lb = new THREE.Vector3()
@@ -261,8 +272,9 @@ buildNightObjects()
 
 function applyTheme() {
   scene.background.copy(DAY_SKY).lerp(NIGHT_SKY, theme)
-  if (scene.fog) scene.fog.color.copy(scene.background)
-  sun.intensity = lerp(2.1, 0.42, theme)
+  skyU.uTop.value.copy(DAY_TOP).lerp(NIGHT_TOP, theme); skyU.uMid.value.copy(scene.background); skyU.uLow.value.copy(DAY_HAZE).lerp(NIGHT_HAZE, theme)
+  if (scene.fog) scene.fog.color.copy(skyU.uLow.value)
+  sun.intensity = lerp(2.45, 0.42, theme)
   sun.color.copy(DAY_SUN).lerp(MOON_COL, theme)
   hemi.intensity = lerp(0.85, 0.24, theme)
   hemi.color.copy(DAY_HEMI_SKY).lerp(NIGHT_HEMI_SKY, theme)
@@ -295,6 +307,7 @@ setNight(themeTarget >= 0.5)
 // ---------------------------------------------------------------------------
 const V = (x, y, z) => new THREE.Vector3(x, y, z)
 const CENTER = V(0, 7, 0)
+const HOME_R = 45, HOME_Y = 33
 const HOME_LOOK = V(0, 14, 0)   // higher look target so the sky name is fully in frame
 
 function beatForSign(sx, sz) {
@@ -304,7 +317,7 @@ function beatForSign(sx, sz) {
 }
 
 const STOPS = [
-  { pos: V(0, 30, 44), look: HOME_LOOK },           // 0 hero
+  { pos: V(0, HOME_Y, HOME_R), look: HOME_LOOK },           // 0 hero
   beatForSign( 7.17, -7.17),                         // 1 About
   beatForSign(-7.17, -7.17),                         // 2 Projects
   beatForSign(-7.17,  7.17),                         // 3 Experience
@@ -319,7 +332,7 @@ const beatG = (i) => i / (N - 1)
 // starts exactly where the camera is, whatever the current orbit angle.
 let orbitA = Math.PI * 0.25
 function rebuildHomeStart() {
-  STOPS[0].pos.set(Math.sin(orbitA) * 44, 30, Math.cos(orbitA) * 44)
+  STOPS[0].pos.set(Math.sin(orbitA) * HOME_R, HOME_Y, Math.cos(orbitA) * HOME_R)
 }
 
 // Camera resolve state, referenced below by applyCamera and beginFlight.
@@ -388,7 +401,7 @@ function activeScroller() {
 }
 
 addEventListener('wheel', (e) => {
-  if (pdfOpen() || gameOn()) return
+  if (pdfOpen()) return
   if (row && row.active) {
     // the Shelter Row owns the wheel: it steps posters, or scrolls its caption card
     const card = e.target.closest && e.target.closest('.rh-card')
@@ -419,12 +432,12 @@ addEventListener('wheel', (e) => {
 let lastY = null, startX = 0, startY = 0, touchAcc = 0, touchStepped = false
 // a tap that starts on the hidden-game nudge must never get read as a world
 // swipe: any wobble past the 46px threshold below would advance targetBeat,
-// which hides #egg (shown only at beat 0) out from under the finger before
+// which hides #egg out from under the finger before
 // the tap can land as a click
 const onEgg = (e) => e.target.closest && e.target.closest('#egg')
-addEventListener('touchstart', (e) => { if (gameOn() || onEgg(e)) return; lastY = startY = e.touches[0].clientY; startX = e.touches[0].clientX; touchAcc = 0; touchStepped = false }, { passive: true })
+addEventListener('touchstart', (e) => { if (onEgg(e)) return; lastY = startY = e.touches[0].clientY; startX = e.touches[0].clientX; touchAcc = 0; touchStepped = false }, { passive: true })
 addEventListener('touchmove', (e) => {
-  if (pdfOpen() || gameOn() || onEgg(e)) return
+  if (pdfOpen() || onEgg(e)) return
   if (row && row.active) {
     // sideways swipe steps posters; vertical drags stay with the caption card
     const dx = e.touches[0].clientX - startX, dy = e.touches[0].clientY - startY
@@ -468,7 +481,6 @@ addEventListener('touchend', () => { lastY = null; touchStepped = false })
 addEventListener('touchcancel', () => { lastY = null; touchStepped = false })
 
 addEventListener('keydown', (e) => {
-  if (gameOn()) return
   if (e.key === 'Escape' && pdfOpen()) { closePdf(); return }
   if (pdfOpen()) return
   if (row && row.active) { if (row.handleKey(e)) e.preventDefault(); return }
@@ -610,6 +622,10 @@ const fountSpills = [], treeMeshes = [], boings = []
 const churchMeshes = [], fountMeshes = [], birdMeshes = []
 let birdScatterStart = 0
 let drops = null, dropData = null, tramBounceStart = 0
+// The hanging tagline board is a rigid plate hinged along the top of its two hangers (a hinge pin under the name).
+// Real rigid-body pendulum: I*theta'' = -m*g*L*sin(theta) - damping, with I about the hinge (parallel-axis theorem).
+// theta is a rotation about the board's own x axis; positive swings the bottom edge away from the viewer.
+const SIGN = { hy: 2.0, hz: -0.22, L: 2.0, I: 4.45, g: 15, zeta: 0.06, drag: 0.05, th: 0, w: 0, swing: null }
 let smoke = null, smokeData = null, smokeUniforms = null
 let leaves = null, leafData = null, leafUniforms = null
 const waterTime = { value: 0 }
@@ -632,9 +648,14 @@ function makeWaterShimmer(mat, sparkleHex) {
   }
   mat.needsUpdate = true
 }
+// the sky name shrinks on narrower windows so it never runs under the Aerial view button
+const skyFit = () => Math.min(1, camera.aspect / 1.62)
+const _pq = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0)
+let landmarks = null
 let contactGroup = null
 let contactMats = []
 const contactLabels = new Map()   // meshName -> { mesh, link }
+const uoftEl = document.getElementById('uoft')   // the U of T patch: only on the hero
 const contact3dEl = document.getElementById('contact3d')
 const contactLinks = contact3dEl ? [...contact3dEl.querySelectorAll('a')] : []
 // mobile stand-ins for the 3D name/contact text (see tick(): they replace
@@ -688,15 +709,31 @@ async function init() {
     statement = stateGltf.scene
     statement.scale.setScalar(2.2); statement.position.set(0, 20, 0)
     setShadows(statement, false, false); scene.add(statement)
+    // the tagline hangs under the name on a solid board: light letters on dark, readable over anything
+    const SIGN_TEXT = new THREE.Color(0xf6efe0)
     statement.traverse((o) => {
       if (o.isMesh) {
         o.material = o.material.clone()
         o.material.transparent = true
-        o.material.emissive = GLOW
-        o.material.emissiveIntensity = GLOW_INTENSITY
+        o.material.color.copy(SIGN_TEXT); o.material.emissive = SIGN_TEXT; o.material.emissiveIntensity = 0.45
+        o.renderOrder = 3
         statementMats.push(o.material)
       }
     })
+    const signPart = (w, h, d, color, x, y, z, order) => {
+      const m = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.35, roughness: 0.8, transparent: true, fog: false })
+      const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.renderOrder = order; statement.add(o); statementMats.push(m)
+    }
+    signPart(9.1, 2.3, 0.1, 0xb5432f, 0, 0.07, -0.2, 1)      // red edge
+    signPart(8.9, 2.1, 0.12, 0x1d2b3a, 0, 0.07, -0.16, 2)    // dark face
+    for (const x of [-3.4, 3.4]) signPart(0.07, 0.8, 0.07, 0x1d2b3a, x, 1.6, -0.22, 0)   // hangers
+    // hinge: move the whole board into a group pivoting on the hinge line, then fix a hinge pin to the name above it
+    const swing = new THREE.Group()
+    swing.position.set(0, SIGN.hy, SIGN.hz)
+    for (const k of [...statement.children]) { statement.remove(k); k.position.y -= SIGN.hy; k.position.z -= SIGN.hz; swing.add(k) }
+    statement.add(swing); SIGN.swing = swing
+    signPart(7.5, 0.16, 0.16, 0x1d2b3a, 0, SIGN.hy, SIGN.hz, 0)      // hinge pin (does not swing)
+    for (const x of [-3.4, 3.4]) signPart(0.3, 0.3, 0.3, 0x1d2b3a, x, SIGN.hy, SIGN.hz, 0)   // hinge knuckles
 
     // 3D contact info, Contact-beat only. LET'S CONNECT + 4 clickable labels.
     contactGroup = contactGltf.scene
@@ -798,7 +835,7 @@ async function init() {
         speed: base * (0.7 + Math.random() * 0.6), dir: Math.random() < 0.5 ? 1 : -1, ph: Math.random() * TAU }
     }
     for (const o of duckObjs) duckData.push(initMover(o, 0.13))
-    for (const o of pedObjs) pedData.push(initMover(o, 0.2))
+    for (const o of pedObjs) pedData.push({ obj: o, q0: o.quaternion.clone(), ph: Math.random() * TAU })
     for (const o of boatObjs) { o.getWorldPosition(_wp); boats.push({ obj: o, y0: _wp.y, baseRotY: o.rotation.y, ph: Math.random() * TAU }) }
 
     // droplet particles raining off the fountain top
@@ -824,6 +861,7 @@ async function init() {
       get state() { return { targetBeat, currentG: +currentG.toFixed(3), panelOpen, theme: +theme.toFixed(2) } },
       setNight,
       get row() { return row },
+      get landmarks() { return landmarks },
     }
 
     // the poster street for the Projects sign (built after the world so a failure never blocks the site)
@@ -831,6 +869,23 @@ async function init() {
       initShelterRow({ scene, camera, dom: renderer.domElement, projects: window.PROJECTS, isMobile, reduceMotion, getLeaves: () => leaves, getTram: () => tram, getBirds: () => birdMeshes })
         .then((r) => { row = r })
         .catch((err) => console.error('shelter row failed', err))
+    }
+
+    // working landmarks around the ring; each one opens its project
+    if (window.PROJECTS) {
+      const blockers = []
+      world.scene.traverse((o) => { if (o.isMesh && /^(TH\d|APT5|CH0|W_FountStatuary)/.test(o.name)) blockers.push(o) })
+      landmarks = initLandmarks({
+        blockers,
+        scene, camera, dom: renderer.domElement, projects: window.PROJECTS, reduceMotion,
+        canUse: () => !!row && !row.active && !aerial && !panelOpen && !pdfOpen(),
+        openProject: (i) => { setBeat(2); row.enter(); row.go(i) },
+        getStreetcar: () => {
+          const d = ((STOP_PHI - tramPhi) % TAU + TAU) % TAU
+          const eta = d > 0.55 ? (d - 0.55) / 0.1 + 11 : 2 * d / Math.max(tramSpeed, 0.01)   // cruise, then the glide into the stop
+          return { started: hasScrolled, dwell: tramDwell, eta, kmh: tramSpeed * RING_R * 3.6 }
+        },
+      })
     }
 
     applyTheme()   // apply saved day/night preference now that materials exist
@@ -849,7 +904,7 @@ function applyCamera(dt) {
   if (atHome) {
     // resting at Home: live orbit. Any flight away starts wherever this leaves off.
     if (!reduceMotion) orbitA += dt * 0.06
-    _pos.set(Math.sin(orbitA) * 44, 30, Math.cos(orbitA) * 44)
+    _pos.set(Math.sin(orbitA) * HOME_R, HOME_Y, Math.cos(orbitA) * HOME_R)
     _look.copy(HOME_LOOK)
   } else {
     const span = flightEndG - flightStartG
@@ -861,6 +916,13 @@ function applyCamera(dt) {
   camera.lookAt(_look)
 }
 
+// --- Films: only one plays at a time, and none keeps playing once its card is gone or the tab is hidden ---
+document.addEventListener('play', (e) => {
+  if (!(e.target instanceof HTMLVideoElement)) return
+  document.querySelectorAll('video').forEach((v) => { if (v !== e.target && !v.paused) v.pause() })
+}, true)
+document.addEventListener('visibilitychange', () => { if (document.hidden) document.querySelectorAll('video').forEach((v) => v.pause()) })
+
 // --- Panels + nav sync ---
 function syncUI() {
   const settled = Math.abs(beatG(targetBeat) - currentG) < 0.02
@@ -871,6 +933,7 @@ function syncUI() {
     const show = i === targetBeat && !aerial && panelOpen && settled
     p.classList.toggle('active', show)
     p.style.opacity = show ? 1 : 0
+    if (!show) p.querySelectorAll('video').forEach((v) => { if (!v.paused) v.pause() })   // a film only plays while its panel is open
   })
   navBtns.forEach((b, i) => b.classList.toggle('on', i === targetBeat))
 
@@ -884,8 +947,6 @@ function syncUI() {
     infoBtn.style.top = ((-_iv.y * 0.5 + 0.5) * window.innerHeight) + 'px'
   }
 
-  // the minigame nudge only belongs on the hero beat, and never over the game
-  if (eggEl) eggEl.classList.toggle('show', targetBeat === 0 && settled && !aerial && !panelOpen && !gameOn())
 
   // mobile stand-ins for the 3D name/contact text, shown at their matching beat
   if (isMobile) {
@@ -899,6 +960,7 @@ function tick() {
   requestAnimationFrame(tick)
   const t = clock.getElapsedTime()
   const dt = Math.min(t - lastT, 0.05); lastT = t
+  if (uoftEl) uoftEl.classList.toggle('show', targetBeat === 0 && !aerial)
 
   waterTime.value = t
 
@@ -963,7 +1025,12 @@ function tick() {
     tram.position.set(RING_R * Math.sin(tramPhi), tramY, RING_R * Math.cos(tramPhi))
     tram.rotation.y = tramPhi
   }
-  // ducks paddle around the pond (townsfolk stay put where Blender placed them)
+  // townsfolk stay where Blender placed them but shift their weight and glance around a little
+  if (!reduceMotion) for (const p of pedData) {
+    _pq.setFromAxisAngle(_up, Math.sin(t * 0.55 + p.ph) * 0.07 + Math.sin(t * 0.23 + p.ph * 2) * 0.05)
+    p.obj.quaternion.copy(p.q0).multiply(_pq)
+  }
+  // ducks paddle around the pond
   if (!reduceMotion) {
     for (const d of duckData) {
       const a = d.a0 + t * d.speed * d.dir
@@ -1002,6 +1069,7 @@ function tick() {
     // replaced entirely by the #hero2d flat overlay (see syncUI) instead
     nameSky.visible = !aerial && !isMobile
     if (nameSky.visible) {
+      nameSky.scale.setScalar(2.4 * skyFit())
       nameSky.rotation.y = Math.atan2(camera.position.x - nameSky.position.x, camera.position.z - nameSky.position.z)
       nameSky.position.y = 27 + (reduceMotion ? 0 : Math.sin(t * 0.6) * 0.5)
     }
@@ -1011,8 +1079,24 @@ function tick() {
     statement.visible = opacity > 0.005
     if (statement.visible) {
       for (const m of statementMats) m.opacity = opacity
+      statement.scale.setScalar(2.05 * skyFit())
       statement.rotation.y = Math.atan2(camera.position.x - statement.position.x, camera.position.z - statement.position.z)
-      statement.position.y = 20 + (reduceMotion ? 0 : Math.sin(t * 0.6 + 0.3) * 0.4)
+      statement.position.y = 27 - 5.9 * skyFit() + (reduceMotion ? 0 : Math.sin(t * 0.6) * 0.5)
+      // hinged-board physics: fixed sub-steps of semi-implicit Euler on the pendulum equation
+      if (SIGN.swing && (SIGN.th || SIGN.w)) {
+        const h = 1 / 240
+        let n = Math.min(12, Math.ceil(dt / h))
+        const step = dt / Math.max(n, 1)
+        for (let i = 0; i < n; i++) {
+          const w0 = Math.sqrt(SIGN.g * SIGN.L / SIGN.I)
+          const acc = -(SIGN.g * SIGN.L / SIGN.I) * Math.sin(SIGN.th) - 2 * SIGN.zeta * w0 * SIGN.w - SIGN.drag * Math.abs(SIGN.w) * SIGN.w
+          SIGN.w += acc * step
+          SIGN.th += SIGN.w * step
+          if (Math.abs(SIGN.th) > 2.4) { SIGN.th = Math.sign(SIGN.th) * 2.4; SIGN.w *= -0.3 }   // it can't fold up through its hinge
+        }
+        if (Math.abs(SIGN.th) < 0.0015 && Math.abs(SIGN.w) < 0.01) { SIGN.th = 0; SIGN.w = 0 }
+        SIGN.swing.rotation.x = SIGN.th
+      }
     }
   }
   if (contactGroup) {
@@ -1121,6 +1205,8 @@ function tick() {
     b.mesh.position.set(b.cx * (1 - sxz), b.minY * (1 - sy), b.cz * (1 - sxz))
   }
 
+  if (landmarks) landmarks.update(t, dt, !!(row && row.active))
+
   syncUI()
   updateTransitMap()
   renderer.render(scene, camera)
@@ -1220,10 +1306,27 @@ const raycaster = new THREE.Raycaster()
 const _ptr = new THREE.Vector2()
 renderer.domElement.addEventListener('pointerdown', (e) => {
   if (row && row.active) return   // Shelter Row open: clicks belong to the posters, not the world toys
-  if (!tram && !treeMeshes.length) return
+  if (landmarks && landmarks.hitAt(e)) return   // landmarks open on click, not press
   _ptr.x = (e.clientX / window.innerWidth) * 2 - 1
   _ptr.y = -(e.clientY / window.innerHeight) * 2 + 1
   raycaster.setFromCamera(_ptr, camera)
+  // the hanging "Civil Engineering / Transportation · Analytics" board: a real hit on a hinged plate.
+  // Angular impulse about the hinge = r x J (r = hit point from the hinge, J = push along the view ray), so hits
+  // low on the board swing it harder than hits near the hinge, and hitting a moving board adds to or fights its swing.
+  if (statement && statement.visible && SIGN.swing && statementMats[0] && statementMats[0].opacity > 0.4) {
+    const hit = raycaster.intersectObject(statement, true)[0]
+    if (hit) {
+      if (!reduceMotion) {
+        statement.updateMatrixWorld(true)
+        const r = SIGN.swing.worldToLocal(hit.point.clone())
+        const J = raycaster.ray.direction.clone().transformDirection(new THREE.Matrix4().copy(SIGN.swing.matrixWorld).invert()).multiplyScalar(6.7)
+        SIGN.w += (r.y * J.z - r.z * J.y) / SIGN.I
+        SIGN.w = Math.max(-9, Math.min(9, SIGN.w))
+      }
+      popSfx(); return
+    }
+  }
+  if (!tram && !treeMeshes.length) return
   const tramHits = tram ? raycaster.intersectObject(tram, true) : []
   if (tramHits.length) { bellSfx(); tramBounceStart = performance.now(); return }
   // church -> deep bell toll + the flock takes off
@@ -1259,57 +1362,6 @@ addEventListener('resize', () => {
   if (leafUniforms) leafUniforms.uScale.value = ps
 })
 
-// ---------------------------------------------------------------------------
-// RIGHT OF WAY — the hidden minigame.
-// Two ways in: the Konami code, or the little nudge that sits under the hero.
-// game.js is only fetched once someone actually asks for it, so the 3D scene
-// pays nothing for it on first load.
-// ---------------------------------------------------------------------------
-let gameHandle = null, gameLoading = false
-
-async function openGame() {
-  if (gameHandle || gameLoading) return
-  gameLoading = true
-  if (eggEl) eggEl.classList.add('found')
-  try {
-    const { mountStreetcarRunner } = await import('./game.js?v=1')
-    const wrap = document.createElement('div')
-    wrap.id = 'game-overlay'
-    document.body.appendChild(wrap)
-    document.body.classList.add('game-on')
-    gameHandle = mountStreetcarRunner(wrap, { onExit: closeGame })
-    if (srAnnouncerEl) srAnnouncerEl.textContent = 'Right of Way opened. Left and right arrows switch lanes, Escape leaves the game.'
-  } catch (err) {
-    console.error('Right of Way failed to load', err)
-    document.body.classList.remove('game-on')
-  }
-  gameLoading = false
-}
-
-function closeGame() {
-  if (!gameHandle) return
-  gameHandle.destroy()
-  gameHandle = null
-  const wrap = document.getElementById('game-overlay')
-  if (wrap) wrap.remove()
-  document.body.classList.remove('game-on')
-  if (eggEl) eggEl.classList.remove('found')
-  if (srAnnouncerEl) srAnnouncerEl.textContent = 'Back to the transit world.'
-}
-
-// Left/right only: the world's own keyboard navigation is bound to up/down,
-// so typing the code never drags the camera through the sections.
-const SECRET = ['arrowright', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'arrowright']
-let secretAt = 0
-addEventListener('keydown', (e) => {
-  if (gameOn()) return
-  const k = e.key.toLowerCase()
-  secretAt = k === SECRET[secretAt] ? secretAt + 1 : (k === SECRET[0] ? 1 : 0)
-  if (secretAt === SECRET.length) { secretAt = 0; openGame() }
-})
-
-if (eggEl) eggEl.addEventListener('click', openGame)
-
 // --- Idle hint: if someone sits on the hero without moving, bring the hint back ---
 let hintIdle = 0
 function armHint() {
@@ -1317,7 +1369,7 @@ function armHint() {
   hintEl.classList.add('gone')
   if (!hasScrolled) hintEl.classList.remove('gone')   // untouched: the original hint is still up
   hintIdle = setTimeout(() => {
-    if (targetBeat === 0 && !panelOpen && !gameOn() && !pdfOpen()) hintEl.classList.remove('gone')
+    if (targetBeat === 0 && !panelOpen && !pdfOpen()) hintEl.classList.remove('gone')
   }, 7000)
 }
 for (const ev of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(ev, armHint, { passive: true })

@@ -173,6 +173,7 @@
       #site-nav, .to3d, footer a[href="./"], .bg-fx { display: none; }
       body { background: #fff; color: #000; }
     }
+      .item video.pv { display: block; width: 100%; max-width: 560px; margin: 10px 0 8px; background: #000; border: 2px solid #22303f; }
   </style>
 </head>
 <body>
@@ -274,17 +275,20 @@
           Hackathon Winner
         </div>
         <p><strong>Winner of the Translational AIxBio Hackathon.</strong> An AI-powered patient-monitoring platform that learns individualized physiological baselines from wearables to detect early deterioration. Currently being developed as a <strong>startup</strong>.</p>
+        <video class="pv" controls preload="metadata" playsinline poster="./videos/shifted-launch-film.jpg" aria-label="ShiftED launch film"><source src="./videos/shifted-launch-film.mp4" type="video/mp4"></video>
       </div>
       <div class="item">
         <h3>Restaurant Taste Model</h3>
         <div class="meta">2026 · Proof of concept · Python · scikit-learn · NLP</div>
         <p>A proof of concept that predicts how two friends would rank Toronto restaurants from the way Yelp reviewers describe them. It embeds <strong>37,509 review sentences</strong>, groups them into 166 topics, and fits a ridge regression per person on 24 aspect features, then combines both predictions into group picks. Held-out accuracy is 0.26 and 0.38 (Spearman) against 0.17 and 0.20 for random guessing, confirmed with a permutation test. Built on two people's lists as a test of the approach, so the sample is small.</p>
+        <video class="pv" controls preload="metadata" playsinline aria-label="Tastescape film"><source src="./videos/tastescape-film.mp4" type="video/mp4"></video>
         <p><a href="./taste/">Open the interactive app</a> &nbsp;·&nbsp; <a href="https://github.com/wael6954/taste-test" target="_blank" rel="noopener">View the code ↗</a></p>
       </div>
       <div class="item">
         <h3>Prioritizing Wildlife Crossing Sites on Alberta Highways</h3>
         <div class="meta">2026 · CME538 team project · Python · GeoPandas · Statistical Modelling</div>
         <p>Led the analysis and modelling for a team project that ranks <strong>29,868 km</strong> of Alberta highway by wildlife-vehicle collision risk, to show where crossing structures would prevent the most collisions. Built a reproducible 13-stage pipeline that cuts the network into <strong>15,000 segments</strong>, snaps <strong>52,000 carcass records</strong> onto them, and joins road, traffic, habitat, terrain and animal-abundance data. A negative binomial model scores every segment, validated on highways and years it never saw: the top 10% of segments capture <strong>48.5%</strong> of observed records, nearly five times random. Benchmarked against boosted trees, hurdle, LDA and logistic models, and checked for data leakage. Results feed an interactive risk map.</p>
+        <video class="pv" controls preload="metadata" playsinline aria-label="Launch film, narrated tour of the 3D risk map"><source src="./videos/alberta-risk-map-launch.mp4" type="video/mp4"></video>
         <p><a href="./wildlife-risk/map">Open the interactive risk map</a> &nbsp;·&nbsp; <a href="./wildlife-risk/pipeline">See the pipeline diagram</a></p>
       </div>
     </section>
@@ -438,6 +442,21 @@
         } catch { /* clipboard API unavailable — mailto link above still works */ }
       });
     });
+  </script>
+  <script data-films>
+    // a film only plays while it is on screen, and only one plays at a time
+    (function () {
+      var vids = document.querySelectorAll('video');
+      if (!vids.length) return;
+      var io = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) {
+        es.forEach(function (e) { if (!e.isIntersecting && !e.target.paused) e.target.pause(); });
+      }, { threshold: 0.25 }) : null;
+      vids.forEach(function (v) {
+        if (io) io.observe(v);
+        v.addEventListener('play', function () { vids.forEach(function (o) { if (o !== v && !o.paused) o.pause(); }); });
+      });
+      document.addEventListener('visibilitychange', function () { if (document.hidden) vids.forEach(function (v) { v.pause(); }); });
+    })();
   </script>
 </body>
 </html>

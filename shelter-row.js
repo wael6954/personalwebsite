@@ -12,7 +12,7 @@ const CENTER_A = Math.PI * 1.25         // the Projects sign's side of the park
 const SPACING = 2.95
 const STEP_A = SPACING / R
 const POSTER_PW = 2.4, POSTER_PH = POSTER_PW * POSTER_H / POSTER_W
-const CASE_W = POSTER_PW + 0.2, CASE_H = POSTER_PH + 0.2, LEG = 0.42
+const CASE_W = POSTER_PW, CASE_H = POSTER_PH, LEG = 0.42
 const CY = LEG + CASE_H / 2             // poster centre height
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v))
@@ -119,7 +119,9 @@ export async function initShelterRow({ scene, camera, dom, projects, isMobile, r
   document.body.appendChild(hud)
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
+  const stopFilms = () => hud.querySelectorAll('video').forEach((v) => v.pause())   // a film only plays while its own card is showing
   function render() {
+    stopFilms()
     if (idx < 0) {
       hud.innerHTML = `
         <div class="rh-card rh-listcard" tabindex="-1">
@@ -138,6 +140,7 @@ export async function initShelterRow({ scene, camera, dom, projects, isMobile, r
           <h2>${esc(p.title)}</h2>
           <p class="rh-meta">${esc(p.year)} · ${esc(p.area)} · ${p.tags.map(esc).join(', ')}</p>
           <div class="rh-body">${p.html}</div>
+          ${p.video ? `<video class="rh-video" controls preload="metadata" playsinline${p.video.poster ? ` poster="${p.video.poster}"` : ''} aria-label="${esc(p.video.label || 'Project film')}"><source src="${p.video.src}" type="video/mp4"></video>` : ''}
           <button type="button" class="rh-more" data-more>${expanded ? 'Show less' : 'Read the full write-up ↓'}</button>
           ${(p.links || []).length ? `<p class="rh-links">${p.links.map((l) => `<a href="${l.href}"${l.ext ? ' target="_blank" rel="noopener"' : ''}>${esc(l.label)} ↗</a>`).join('')}</p>` : ''}
           <div class="rh-step">
@@ -201,6 +204,7 @@ export async function initShelterRow({ scene, camera, dom, projects, isMobile, r
   const occKey = (nm) => {
     let m = nm.match(/^(TH\d+|APT\d+|CH0|Board_(?!Projects)[A-Za-z]+)(?![A-Za-z])/); if (m) return m[1]
     if (/^Board_Projects/.test(nm)) return null
+    m = nm.match(/^Mark_(stop|bike|speed|wild)/); if (m) return m[0]
     m = nm.match(/^Tree_[tl]_(\d+)/); if (m) return 'Tree_' + m[1]
     if (/^(Lamp|Lamph|Cloud)/.test(nm)) return nm
     if (/^(MtnBig|Mtn)/.test(nm)) return 'M:' + nm
@@ -321,6 +325,7 @@ export async function initShelterRow({ scene, camera, dom, projects, isMobile, r
   function leave() {
     if (!active) return
     active = false
+    stopFilms()
     document.body.classList.remove('row-open')
     showClutter()
     hud.hidden = true
@@ -398,7 +403,7 @@ export async function initShelterRow({ scene, camera, dom, projects, isMobile, r
 
   return {
     get active() { return active }, get engaged() { return engaged },
-    enter, leave, handleWheel, handleKey, handleSwipe, update, debugOccluders,
+    enter, leave, go, handleWheel, handleKey, handleSwipe, update, debugOccluders,
     get occludedCount() { return occHid.size },
   }
 }

@@ -24,12 +24,14 @@ window.PROJECTS = [
       { label: 'Open the interactive risk map', href: './wildlife-risk/map' },
       { label: 'See the pipeline diagram', href: './wildlife-risk/pipeline' },
     ],
+    video: {src: './videos/alberta-risk-map-launch.mp4',label: 'Launch film, narrated tour of the 3D risk map'},
     poster: { head: ['48.5%'], viz: { type: 'segments', segments: 15000, topPct: 10, sharePct: 48.5, randomPct: 10 }, cap: 'On highways it never saw, 48.5% of wildlife collision records fall in the top 10% of ranked segments. Random would give 10%.', ground: '#3f9457', ink: '#f3efe6', accent: '#22303f', layout: 'split' },
   },
   {
     title: 'ShiftED (Dynamic Triage Monitoring)', year: '2026', area: 'Healthcare',
     tags: ['AI/ML', 'Healthcare', 'Hackathon winner'],
     html: `<p><strong>Winner of the Translational AIxBio Hackathon.</strong> An AI-powered patient-monitoring platform that learns individualized physiological baselines from wearables to detect early deterioration. Now being developed as a <strong>startup</strong>.</p>`,
+    video: {src: './videos/shifted-launch-film.mp4',poster: './videos/shifted-launch-film.jpg',label: 'ShiftED launch film'},
     poster: { viz: { type: 'baseline' }, head: ['Hackathon', 'winner'], cap: 'Won the Translational AIxBio Hackathon with patient monitoring that learns each person’s baseline from wearables.', ground: '#f3efe6', ink: '#7a5fa8', accent: '#22303f', layout: 'stack' },
   },
   {
@@ -47,6 +49,7 @@ window.PROJECTS = [
       { label: 'Open the interactive app', href: './taste/' },
       { label: 'View the code', href: 'https://github.com/wael6954/taste-test', ext: true },
     ],
+    video: {src: './videos/tastescape-film.mp4',label: 'Tastescape film'},
     poster: { viz: { type: 'bars', pairs: [{ label: 'person 1', model: 0.26, random: 0.17 }, { label: 'person 2', model: 0.38, random: 0.20 }] }, head: ['37,509', 'sentences'], cap: 'Predicts how two friends would rank Toronto restaurants from Yelp review language. A small proof of concept.', ground: '#d9722f', ink: '#141a33', accent: '#f3efe6', layout: 'split' },
   },
   {
